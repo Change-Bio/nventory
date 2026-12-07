@@ -126,6 +126,11 @@ Mobile browsers require **HTTPS** for rear camera access (`getUserMedia`) on any
 
 Adapt `deploy.example.sh` if you prefer Google Cloud Run behind Cloudflare Access.
 
+## Contributing
+
+The canonical repository is <https://gitlab.nfin.bio/pub/nventory>, and merge requests go there.
+It is mirrored to <https://github.com/Change-Bio/nventory>, where GitHub Actions runs the tests on every branch.
+
 ## License
 
 MIT License — see `LICENSE` and `THIRD_PARTY_NOTICES.md`.
