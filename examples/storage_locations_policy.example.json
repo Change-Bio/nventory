@@ -1,0 +1,358 @@
+{
+  "version": "example-1.0",
+  "description": "Example wet-lab storage hierarchy and COSHH/temperature compatibility rules for offline demo mode. In production, configure storage_location resources directly in eLabFTW.",
+  "units": [
+    {
+      "id": 1,
+      "name": "Main Lab",
+      "full_path": "Main Lab",
+      "level_depth": 0,
+      "capacity": 0
+    },
+    {
+      "id": 11,
+      "name": "Flammables Top Shelf",
+      "full_path": "Main Lab > Flammables Cabinet (Locked) > Flammables Top Shelf",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": true,
+      "locked": true,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "flammable_liquid",
+        "flammable_corrosive_organic"
+      ],
+      "forbidden_classes": [
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_base",
+        "compressed_gas"
+      ],
+      "apriltag_id": 50
+    },
+    {
+      "id": 12,
+      "name": "Flammables Bottom Sump — Winchesters",
+      "full_path": "Main Lab > Flammables Cabinet (Locked) > Flammables Bottom Sump — Winchesters",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": true,
+      "locked": true,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "flammable_liquid"
+      ],
+      "forbidden_classes": [
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_base",
+        "compressed_gas"
+      ],
+      "apriltag_id": 51
+    },
+    {
+      "id": 14,
+      "name": "Tub 1 — Irritants & Trace Salts",
+      "full_path": "Main Lab > COSHH & Corrosives Cabinet (Locked) > Tub 1 — Irritants & Trace Salts",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": true,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "trace_metals_irritants"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_base",
+        "cmr_toxic_acid_sensitive"
+      ],
+      "apriltag_id": 52
+    },
+    {
+      "id": 15,
+      "name": "Tub 2 — Oxidisers & Disinfectants",
+      "full_path": "Main Lab > COSHH & Corrosives Cabinet (Locked) > Tub 2 — Oxidisers & Disinfectants",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": true,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "oxidiser"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "corrosive_acid_inorganic",
+        "corrosive_acid_organic",
+        "corrosive_base",
+        "cmr_toxic_acid_sensitive",
+        "trace_metals_irritants"
+      ],
+      "apriltag_id": 53
+    },
+    {
+      "id": 16,
+      "name": "Tub 3 — CMRs & Acute Toxics",
+      "full_path": "Main Lab > COSHH & Corrosives Cabinet (Locked) > Tub 3 — CMRs & Acute Toxics",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": true,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "cmr_toxic_acid_sensitive"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_acid_organic",
+        "corrosive_base"
+      ],
+      "apriltag_id": 54
+    },
+    {
+      "id": 17,
+      "name": "Tub 4 — Organic Acids",
+      "full_path": "Main Lab > COSHH & Corrosives Cabinet (Locked) > Tub 4 — Organic Acids",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": true,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "corrosive_acid_organic"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_base",
+        "cmr_toxic_acid_sensitive"
+      ],
+      "apriltag_id": 55
+    },
+    {
+      "id": 18,
+      "name": "Tub 5 — Inorganic Mineral Acids",
+      "full_path": "Main Lab > COSHH & Corrosives Cabinet (Locked) > Tub 5 — Inorganic Mineral Acids",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": true,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "corrosive_acid_inorganic"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_organic",
+        "corrosive_base",
+        "cmr_toxic_acid_sensitive"
+      ],
+      "apriltag_id": 56
+    },
+    {
+      "id": 19,
+      "name": "Tub 6 — Corrosive Bases & Alkalis",
+      "full_path": "Main Lab > COSHH & Corrosives Cabinet (Locked) > Tub 6 — Corrosive Bases & Alkalis",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": true,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "corrosive_base"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_acid_organic",
+        "cmr_toxic_acid_sensitive"
+      ],
+      "apriltag_id": 57
+    },
+    {
+      "id": 21,
+      "name": "Ambient Reagent Shelf",
+      "full_path": "Main Lab > General Shelving > Ambient Reagent Shelf",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": false,
+      "secondary_containment": false,
+      "allowed_classes": [
+        "general_nonhaz"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_acid_organic",
+        "corrosive_base",
+        "cmr_toxic_acid_sensitive",
+        "trace_metals_irritants",
+        "compressed_gas"
+      ],
+      "apriltag_id": 58
+    },
+    {
+      "id": 23,
+      "name": "Prepared Media & Buffers Shelf (RT)",
+      "full_path": "Main Lab > General Shelving > Prepared Media & Buffers Shelf (RT)",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": false,
+      "secondary_containment": false,
+      "allowed_classes": [
+        "general_nonhaz"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_acid_organic",
+        "corrosive_base",
+        "cmr_toxic_acid_sensitive",
+        "trace_metals_irritants",
+        "compressed_gas"
+      ],
+      "apriltag_id": 60
+    },
+    {
+      "id": 27,
+      "name": "Cold Media & Buffers Shelf",
+      "full_path": "Main Lab > +4 °C Fridge > Cold Media & Buffers Shelf",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "4",
+      "atex_spark_safe": false,
+      "locked": false,
+      "secondary_containment": false,
+      "allowed_classes": [
+        "cold_4_nonhaz"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_base",
+        "cold_4_hazardous",
+        "cold_20_nonhaz",
+        "cold_20_hazardous",
+        "cold_80_strain"
+      ],
+      "apriltag_id": 63
+    },
+    {
+      "id": 28,
+      "name": "Cold Hazardous Tub (Secondary Containment)",
+      "full_path": "Main Lab > +4 °C Fridge > Cold Hazardous Tub (Secondary Containment)",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "4",
+      "atex_spark_safe": false,
+      "locked": false,
+      "secondary_containment": true,
+      "allowed_classes": [
+        "cold_4_hazardous"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_base",
+        "cold_20_nonhaz",
+        "cold_20_hazardous",
+        "cold_80_strain"
+      ],
+      "apriltag_id": 64
+    },
+    {
+      "id": 31,
+      "name": "Molecular Biology Enzymes & Kits",
+      "full_path": "Main Lab > -20 °C Freezer > Molecular Biology Enzymes & Kits",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "-20",
+      "atex_spark_safe": false,
+      "locked": false,
+      "secondary_containment": false,
+      "allowed_classes": [
+        "cold_20_nonhaz"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_base",
+        "cold_4_nonhaz",
+        "cold_4_hazardous",
+        "cold_80_strain"
+      ],
+      "apriltag_id": 66
+    },
+    {
+      "id": 48,
+      "name": "Glassware & Spare Labware",
+      "full_path": "Main Lab > General Shelving > Glassware & Spare Labware",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "RT",
+      "atex_spark_safe": false,
+      "locked": false,
+      "secondary_containment": false,
+      "allowed_classes": [
+        "general_nonhaz"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_acid_organic",
+        "corrosive_base",
+        "cmr_toxic_acid_sensitive",
+        "trace_metals_irritants",
+        "compressed_gas"
+      ],
+      "apriltag_id": 78
+    },
+    {
+      "id": 53,
+      "name": "Culture Collection Glycerol Stocks",
+      "full_path": "Main Lab > -80 °C ULT Freezer > Culture Collection Glycerol Stocks",
+      "level_depth": 2,
+      "capacity": null,
+      "temperature": "-80",
+      "atex_spark_safe": false,
+      "locked": false,
+      "secondary_containment": false,
+      "allowed_classes": [
+        "cold_80_strain"
+      ],
+      "forbidden_classes": [
+        "flammable_liquid",
+        "oxidiser",
+        "corrosive_acid_inorganic",
+        "corrosive_base"
+      ],
+      "apriltag_id": 81
+    }
+  ]
+}

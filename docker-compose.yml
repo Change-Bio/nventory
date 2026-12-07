@@ -1,0 +1,18 @@
+services:
+  nventory:
+    build: .
+    ports:
+      - "${PORT:-8766}:8080"
+    env_file:
+      - .env
+    volumes:
+      - archive:/data/archive
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/livez')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  archive:

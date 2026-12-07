@@ -1,0 +1,4859 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark light">
+<title>nventory</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Manrope:wght@700;800&display=swap" rel="stylesheet">
+<script src="/apriltag_detector.js"></script>
+<style>
+  :root {
+    --ink: #000000;
+    --paper: #ffffff;
+    --muted: #a3a3a3;
+    --rule: #262626;
+    --surface: #111111;
+    --surface-2: #1a1a1a;
+    --gold: #ffcb05;
+    --ok: #10b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --font-display: 'Manrope', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--ink);
+    color: var(--paper);
+    font: 15px/1.45 var(--font-sans);
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    margin: 0;
+  }
+  .mono { font-family: var(--font-mono); }
+  [hidden] { display: none !important; }
+
+  /* Sticky compact header */
+  header.appbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(0, 0, 0, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--rule);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+  .brand img {
+    height: 19px;
+    display: block;
+    flex-shrink: 0;
+  }
+  nav.seg-tabs {
+    display: inline-grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 2px;
+    flex: 1;
+    max-width: 340px;
+  }
+  nav.seg-tabs button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font: 600 0.8125rem var(--font-sans);
+    padding: 0 8px;
+    min-height: 38px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    justify-content: center;
+  }
+  nav.seg-tabs button.active {
+    background: var(--gold);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 8px;
+    border: 1px solid var(--rule);
+    background: var(--surface-2);
+    color: var(--paper);
+    font-size: 1.05rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .icon-btn.spinning {
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Generic buttons & inputs */
+  button, .btn-label {
+    font: 600 0.875rem var(--font-sans);
+    border: 1.5px solid var(--rule);
+    background: var(--surface-2);
+    color: var(--paper);
+    min-height: 44px;
+    padding: 9px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    text-decoration: none;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s;
+  }
+  button:active, .btn-label:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button.primary, .btn-label.primary {
+    background: var(--gold);
+    color: var(--ink);
+    border-color: var(--gold);
+    font-weight: 700;
+  }
+  button.ok-btn {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.65);
+  }
+  button.danger-btn {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.65);
+  }
+  button.compact {
+    min-height: 40px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+
+  input[type="text"],
+  input[type="number"],
+  input[type="date"],
+  select,
+  textarea {
+    width: 100%;
+    min-height: 44px;
+    background: var(--ink);
+    color: var(--paper);
+    border: 1.5px solid #333;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font: 0.9375rem var(--font-sans);
+  }
+  textarea {
+    min-height: 74px;
+    resize: vertical;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--gold);
+  }
+
+  /* Scan Tab */
+  .scan-search-bar {
+    padding: 8px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--rule);
+  }
+  .search-input-wrap {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .search-input-wrap input {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .target-banner {
+    background: rgba(255, 203, 5, 0.14);
+    border-bottom: 2px solid var(--gold);
+    padding: 9px 12px;
+    cursor: pointer;
+  }
+  .target-banner-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .target-banner .t-main { font-size: 0.875rem; }
+  .target-banner .t-main strong { color: var(--gold); font-family: var(--font-display); }
+  .target-banner .t-sub { font: 500 0.72rem var(--font-mono); color: #e5e5e5; margin-top: 2px; }
+  .target-pill {
+    font: 600 0.7rem var(--font-mono);
+    padding: 5px 8px;
+    border-radius: 5px;
+    background: #262626;
+    color: var(--gold);
+    white-space: nowrap;
+  }
+  .target-pill.found {
+    background: var(--gold);
+    color: var(--ink);
+    animation: pulse-gold 1.1s infinite;
+  }
+  @keyframes pulse-gold {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 203, 5, 0.7); }
+    50% { box-shadow: 0 0 0 8px rgba(255, 203, 5, 0); }
+  }
+
+  .scan-layout {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 10px 12px 28px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  @media (min-width: 900px) {
+    .scan-layout.has-bottles {
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+    }
+  }
+
+  .viewfinder-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 880px;
+    margin: 0 auto;
+    aspect-ratio: 4 / 3;
+    background: #050505;
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  video#camVideo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  canvas#arCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: manipulation;
+  }
+
+  .hud-top-overlay {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .hud-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .context-pill {
+    pointer-events: auto;
+    background: rgba(0, 0, 0, 0.84);
+    border: 1.5px solid var(--gold);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    backdrop-filter: blur(6px);
+    max-width: 100%;
+  }
+  .context-pill .m-badge {
+    font: 600 0.65rem var(--font-mono);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #262626;
+    color: var(--gold);
+    white-space: nowrap;
+  }
+  .pin-toggle-btn {
+    min-height: 32px;
+    min-width: 36px;
+    padding: 4px 8px;
+    font-size: 0.78rem;
+    border-radius: 6px;
+  }
+  .sync-pill {
+    background: rgba(0, 0, 0, 0.78);
+    border: 1px solid #333;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font: 500 0.72rem var(--font-mono);
+    color: var(--gold);
+    backdrop-filter: blur(6px);
+  }
+  .alert-banner {
+    pointer-events: auto;
+    background: rgba(153, 27, 27, 0.94);
+    border: 1.5px solid var(--danger);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  }
+  .alert-banner strong {
+    font-family: var(--font-display);
+    color: #fecaca;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .hud-bottom-right {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    z-index: 20;
+  }
+  .overlay-fab {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.82);
+    border: 1.5px solid #404040;
+    color: var(--paper);
+    backdrop-filter: blur(6px);
+    font-size: 0.95rem;
+  }
+  .overlay-fab.primary {
+    background: var(--gold);
+    color: var(--ink);
+    border-color: var(--gold);
+  }
+  .overlay-fab.active-torch {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* Detected bottles panel */
+  .detected-panel {
+    display: grid;
+    gap: 10px;
+  }
+  .panel-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .panel-hdr h2 { font-size: 1rem; }
+  .panel-hdr .sub { font: 500 0.72rem var(--font-mono); color: var(--muted); }
+
+  .cards-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .bottle-card {
+    background: var(--surface);
+    border: 1.5px solid var(--rule);
+    border-radius: 10px;
+    padding: 12px;
+    display: grid;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.12s;
+  }
+  .bottle-card:hover { border-color: #555; }
+  .bottle-card.wrong { border-color: var(--danger); background: rgba(239, 68, 68, 0.06); }
+  .bottle-card.in-place { border-color: rgba(16, 185, 129, 0.55); }
+  .bottle-card.target-match { border-color: var(--gold); background: rgba(255, 203, 5, 0.08); }
+
+  .bc-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tag-badge {
+    font: 600 0.75rem var(--font-mono);
+    background: var(--ink);
+    border: 1px solid #444;
+    color: var(--paper);
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .status-pill {
+    font: 600 0.68rem var(--font-mono);
+    padding: 3px 7px;
+    border-radius: 4px;
+  }
+  .status-pill.in_place { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+  .status-pill.wrong_place, .status-pill.peer_conflict { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+  .status-pill.allowed_elsewhere { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+  .status-pill.unanchored { background: #262626; color: #d4d4d4; }
+
+  .bc-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  .bc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font: 500 0.72rem var(--font-mono);
+    color: var(--muted);
+  }
+  .ghs-pill {
+    padding: 2px 6px;
+    border-radius: 4px;
+    font: 600 0.68rem var(--font-mono);
+  }
+  .ghs-pill.Danger { background: #991b1b; color: #fff; }
+  .ghs-pill.Warning { background: var(--gold); color: var(--ink); }
+  .ghs-pill.None { background: #262626; color: #a3a3a3; }
+
+  .bc-loc {
+    font-size: 0.8rem;
+    padding: 7px 9px;
+    border-radius: 6px;
+    background: var(--ink);
+    border-left: 3px solid #444;
+  }
+  .bc-loc.wrong { border-left-color: var(--danger); color: #fecaca; }
+  .bc-loc.ok { border-left-color: var(--ok); color: #d1fae5; }
+
+  .bc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--rule);
+  }
+  .bc-actions button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 6px 9px;
+    font-size: 0.78rem;
+  }
+
+  .toast {
+    font: 500 0.8rem var(--font-mono);
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #17191f;
+    border: 1px solid var(--rule);
+    border-left: 4px solid var(--gold);
+  }
+
+  /* Receive Tab */
+  .receive-wrap {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 16px 12px 48px;
+    display: grid;
+    gap: 16px;
+  }
+  .receive-card {
+    background: var(--surface);
+    border: 1.5px solid var(--rule);
+    border-radius: 12px;
+    padding: 18px;
+    display: grid;
+    gap: 14px;
+  }
+  .capture-box {
+    border: 2px dashed #3a3a3a;
+    border-radius: 12px;
+    padding: 28px 16px;
+    text-align: center;
+    display: grid;
+    gap: 12px;
+    justify-items: center;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .capture-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    width: 100%;
+  }
+  .capture-actions .btn-label {
+    min-width: 210px;
+    flex: 1 1 210px;
+    max-width: 300px;
+  }
+  .photo-preview {
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: var(--ink);
+    border: 1px solid var(--rule);
+  }
+  .extract-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+    font-size: 0.875rem;
+  }
+  .discrepancy-box {
+    border: 1.5px solid var(--warn, #d97706);
+    background: rgba(217, 119, 6, 0.08);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: grid;
+    gap: 10px;
+  }
+  .discrepancy-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--warn, #f59e0b);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .discrepancy-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px;
+  }
+  .discrepancy-opt {
+    border: 1.5px solid var(--rule);
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    display: grid;
+    gap: 6px;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+  }
+  .discrepancy-opt.selected {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px var(--gold);
+    background: rgba(212, 175, 55, 0.08);
+  }
+  .discrepancy-opt-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+  .discrepancy-opt-meta {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .ghs-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.4);
+  }
+  .ghs-pill.warn {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+    border-color: rgba(245, 158, 11, 0.4);
+  }
+  .ghs-pill.none {
+    background: rgba(34, 197, 94, 0.12);
+    color: #86efac;
+    border-color: rgba(34, 197, 94, 0.35);
+  }
+  .putaway-notice {
+    border: 1.5px solid var(--rule);
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 14px;
+    display: grid;
+    gap: 10px;
+  }
+  .putaway-notice.hazard {
+    border-color: rgba(239, 68, 68, 0.55);
+    background: rgba(239, 68, 68, 0.07);
+  }
+  .putaway-check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--rule);
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+  .putaway-check-row input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+  .skip-print-row {
+    display: flex;
+    justify-content: center;
+    padding-top: 4px;
+  }
+  .btn-subtle-link {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 0.78rem;
+    padding: 6px 10px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .btn-subtle-link:hover {
+    color: var(--text);
+  }
+  .pending-queue-list {
+    display: grid;
+    gap: 10px;
+  }
+  .pending-item-card {
+    border: 1px solid var(--rule);
+    background: var(--surface-2);
+    border-radius: 8px;
+    padding: 12px;
+    display: grid;
+    gap: 8px;
+  }
+  .pending-item-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    margin-left: 5px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: var(--gold);
+    color: #111;
+  }
+  .po-group {
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--surface-2);
+    padding: 10px 12px;
+    display: grid;
+    gap: 8px;
+  }
+  .po-group-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+  .po-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .po-line-info {
+    display: grid;
+    gap: 3px;
+    flex: 1 1 220px;
+    font-size: 0.84rem;
+  }
+  .po-line-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .po-ready-banner {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.4);
+    color: #86efac;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  .audit-cam-wrap {
+    position: relative;
+    width: 100%;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #0a0a0c;
+    border: 1.5px solid var(--rule);
+    aspect-ratio: 16 / 10;
+  }
+  .audit-cam-wrap canvas {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .audit-progress-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+    border: 1px solid var(--rule);
+  }
+  .audit-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--gold);
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+  .audit-progress-fill.complete {
+    background: var(--ok, #22c55e);
+  }
+  .audit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+    font-size: 0.85rem;
+  }
+  .audit-row.found {
+    border-color: rgba(34, 197, 94, 0.45);
+    background: rgba(34, 197, 94, 0.07);
+  }
+  .audit-row.unexpected {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: rgba(245, 158, 11, 0.08);
+  }
+
+  /* Media Prep Tab */
+  .media-cam-wrap {
+    position: relative;
+    width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #0a0a0c;
+    border: 1px solid var(--border);
+  }
+  .media-cam-wrap canvas { width: 100%; height: auto; display: block; }
+  .media-vol-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .media-ing-row {
+    display: grid;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+  }
+  .media-ing-row.added {
+    border-color: rgba(34, 197, 94, 0.45);
+    background: rgba(34, 197, 94, 0.07);
+  }
+  .media-ing-row.targeting {
+    border-color: var(--gold, #eab308);
+    box-shadow: 0 0 0 1px var(--gold, #eab308);
+  }
+  .media-ing-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .media-ing-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .media-step-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid var(--border);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+  .media-step-row.done {
+    border-color: rgba(34, 197, 94, 0.38);
+    background: rgba(34, 197, 94, 0.06);
+    color: var(--muted);
+  }
+  .media-vessel-card {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.03);
+    display: grid;
+    gap: 8px;
+  }
+  .media-vessel-card.ready {
+    border-color: rgba(34, 197, 94, 0.5);
+    background: rgba(34, 197, 94, 0.08);
+  }
+  .media-vessel-card.busy {
+    border-color: rgba(245, 158, 11, 0.55);
+    background: rgba(245, 158, 11, 0.09);
+  }
+  .media-photo-preview {
+    max-width: 100%;
+    max-height: 200px;
+    border-radius: 10px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+  }
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2.5px solid #444;
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+    flex-shrink: 0;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  @media (min-width: 640px) {
+    .form-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .form-grid .span-2 {
+      grid-column: span 2;
+    }
+  }
+  .field {
+    display: grid;
+    gap: 5px;
+    align-content: start;
+  }
+  .field label {
+    font: 600 0.72rem var(--font-mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .qty-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(90px, 0.9fr);
+    gap: 8px;
+  }
+  .coshh-badge {
+    font: 600 0.68rem var(--font-mono);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(255, 203, 5, 0.16);
+    color: var(--gold);
+    text-transform: none;
+  }
+  .done-summary {
+    display: grid;
+    gap: 8px;
+    background: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 0.875rem;
+  }
+  .done-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px solid #1b1b1b;
+    padding-bottom: 6px;
+  }
+  .done-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+  /* List Tab */
+  .list-wrap {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 12px 12px 48px;
+    display: grid;
+    gap: 12px;
+  }
+  .list-toolbar {
+    display: grid;
+    gap: 10px;
+  }
+  .pill-toggle {
+    display: inline-flex;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 3px;
+    width: fit-content;
+  }
+  .pill-toggle button {
+    min-height: 40px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8125rem;
+  }
+  .pill-toggle button.active {
+    background: var(--surface-2);
+    color: var(--paper);
+    border: 1px solid #3a3a3a;
+  }
+  .list-rows {
+    display: grid;
+    gap: 8px;
+  }
+  .list-row {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .list-row:hover { border-color: #444; }
+  .lr-main {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+  }
+  .lr-title {
+    font-size: 0.92rem;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+  .lr-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font: 500 0.74rem var(--font-mono);
+    color: var(--muted);
+  }
+  .lr-btn {
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  .lr-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  /* Zebra Label Preview & Print Panel + Modal */
+  .label-box {
+    display: grid;
+    gap: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 12px;
+  }
+  .label-box-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .label-box-hdr h3 {
+    font-size: 0.95rem;
+  }
+  .label-list {
+    display: grid;
+    gap: 8px;
+  }
+  .label-row {
+    background: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: grid;
+    gap: 8px;
+  }
+  .label-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .label-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.875rem;
+    min-height: 36px;
+  }
+  .label-check input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
+    accent-color: var(--gold);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .label-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .label-stepper button {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 6px;
+    font-size: 1rem;
+    line-height: 1;
+  }
+  .label-stepper input[type="number"] {
+    width: 48px;
+    min-height: 34px;
+    padding: 2px 4px;
+    text-align: center;
+    font: 600 0.85rem var(--font-mono);
+    border-radius: 6px;
+  }
+  .label-stepper .x-unit {
+    font: 600 0.8rem var(--font-mono);
+    color: var(--muted);
+    margin-left: 2px;
+  }
+  .label-preview-img {
+    image-rendering: pixelated;
+    background: #ffffff;
+    border-radius: 4px;
+    width: 100%;
+    max-width: 260px;
+    display: block;
+    padding: 4px;
+    border: 1px solid #333;
+  }
+  .label-preview-err {
+    font: 500 0.78rem var(--font-mono);
+    color: var(--muted);
+    background: rgba(245, 158, 11, 0.08);
+    border: 1px solid rgba(245, 158, 11, 0.3);
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .label-print-status {
+    font: 500 0.8rem var(--font-mono);
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--rule);
+  }
+  .label-print-status.ok {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.6);
+    color: #6ee7b7;
+  }
+  .label-print-status.err {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.6);
+    color: #fca5a5;
+  }
+  .label-print-status.warn {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.45);
+    color: #fcd34d;
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .label-modal-sheet {
+    background: var(--surface);
+    border: 1.5px solid var(--rule);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 16px;
+    display: grid;
+    gap: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+  }
+  .label-modal-hdr {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .label-modal-hdr h2 {
+    font-size: 1.05rem;
+    line-height: 1.25;
+  }
+  .label-modal-sub {
+    font: 500 0.75rem var(--font-mono);
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .modal-close-btn {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+  @media (max-width: 639px) {
+    .modal-backdrop {
+      align-items: flex-end;
+      padding: 0;
+    }
+    .label-modal-sheet {
+      border-radius: 16px 16px 0 0;
+      border-bottom: none;
+      max-height: 88vh;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand" id="brandSlot">
+    <span id="brandText" style="font-family:Manrope,sans-serif;font-weight:800;font-size:0.95rem;letter-spacing:-0.02em;color:#fff;white-space:nowrap">nventory</span>
+  </div>
+  <nav class="seg-tabs" role="tablist" aria-label="Mode">
+    <button id="tabScan" class="active" role="tab" aria-selected="true">Scan</button>
+    <button id="tabMedia" role="tab" aria-selected="false">🧪 Media</button>
+    <button id="tabReceive" role="tab" aria-selected="false">+ Receive<span class="tab-badge" id="receivePendingBadge" hidden>0</span></button>
+    <button id="tabAudit" role="tab" aria-selected="false">✓ Audit</button>
+    <button id="tabList" role="tab" aria-selected="false">List</button>
+  </nav>
+  <button class="icon-btn" id="btnRefreshElab" title="Sync latest inventory from eLabFTW" aria-label="Sync ELN">↻</button>
+</header>
+
+<!-- TAB 1: SCAN -->
+<main id="scanStage">
+  <section class="scan-search-bar">
+    <div class="search-input-wrap">
+      <input type="text" id="targetInput" placeholder="Find bottle by name, code, or #tag…" autocomplete="off">
+      <button class="compact" id="btnClearTarget" hidden>✕</button>
+    </div>
+  </section>
+
+  <div class="target-banner" id="targetBanner" hidden>
+    <div class="target-banner-inner">
+      <div>
+        <div class="t-main" id="targetBannerTitle"></div>
+        <div class="t-sub" id="targetBannerSub"></div>
+      </div>
+      <span class="target-pill" id="targetBannerStatus">SEARCHING…</span>
+    </div>
+  </div>
+
+  <div class="scan-layout" id="scanLayout">
+    <div class="viewfinder-wrap" id="canvasWrap">
+      <video id="camVideo" playsinline muted></video>
+      <canvas id="arCanvas" width="760" height="570"></canvas>
+
+      <div class="hud-top-overlay">
+        <div class="hud-row">
+          <div class="context-pill" id="contextPill" hidden>
+            <span class="m-badge" id="contextMethodBadge">SHELF</span>
+            <span id="contextText"></span>
+            <button class="pin-toggle-btn" id="btnPinShelf" title="Pin or unpin shelf context">📌</button>
+          </div>
+          <div class="sync-pill" id="syncPill">Syncing ELN…</div>
+        </div>
+        <div class="alert-banner" id="sceneAlertBanner" hidden></div>
+      </div>
+
+      <div class="hud-bottom-right">
+        <button class="overlay-fab primary" id="btnStartCam" hidden>📷 Start Camera</button>
+        <button class="overlay-fab" id="btnTorch" hidden title="Toggle Torch" aria-label="Toggle Torch">🔦</button>
+        <label class="overlay-fab btn-label" style="min-height:44px;padding:0 12px;border-radius:999px" title="Scan Photo">
+          <input type="file" id="photoInput" accept="image/*" hidden>
+          🖼
+        </label>
+      </div>
+    </div>
+
+    <div class="detected-panel" id="detectedPanel" hidden>
+      <div id="actionToast" class="toast" hidden></div>
+      <div class="panel-hdr">
+        <h2 id="visibleHdr">Detected Bottles</h2>
+        <span class="sub" id="visibleSub">Tap card to open in eLabFTW</span>
+      </div>
+      <div class="cards-grid" id="detectedGrid"></div>
+    </div>
+  </div>
+</main>
+
+<!-- TAB 2: + RECEIVE -->
+<section class="receive-wrap" id="receiveStage" hidden>
+  <!-- Pending Put-Away Queue (shown whenever items were deferred during bulk intake) -->
+  <div class="receive-card" id="pendingPutawayCard" hidden>
+    <div class="panel-hdr">
+      <div>
+        <h2 style="font-size:1rem">📦 Pending Put-Away (<span id="pendingPutawayCount">0</span>)</h2>
+        <div style="color:var(--muted);font-size:0.8rem">Confirm GHS/SDS &amp; placement once each bottle is in its shelf.</div>
+      </div>
+    </div>
+    <div class="pending-queue-list" id="pendingPutawayList"></div>
+  </div>
+
+  <!-- Expected Deliveries (Open eLabFTW Procurement Requests grouped by PO) -->
+  <div class="receive-card" id="expectedDeliveriesCard" hidden>
+    <div class="panel-hdr">
+      <div>
+        <h2 style="font-size:1rem">🚚 Expected Deliveries (<span id="expectedDeliveriesCount">0</span>)</h2>
+        <div style="color:var(--muted);font-size:0.8rem">Open requests from eLabFTW Procurement · Non-chemical items tick off without burning AprilTags.</div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="compact" id="btnToggleExpected">Hide</button>
+        <button type="button" class="compact" id="btnRefreshExpected">↻</button>
+      </div>
+    </div>
+    <div id="poReadyWrap" hidden style="display:grid;gap:6px"></div>
+    <div id="expectedDeliveriesBody" style="display:grid;gap:10px"></div>
+  </div>
+
+  <!-- Step 1: Capture -->
+  <div class="receive-card" id="receiveStep1">
+    <div>
+      <h2>Receive New Item</h2>
+      <p style="margin:4px 0 0;color:var(--muted);font-size:0.875rem">
+        Snap a photo of the bottle or reagent label. Gemini extracts the details, suggests the COSHH shelf, and creates the batch in eLabFTW.
+      </p>
+    </div>
+
+    <div class="capture-box" id="captureBox">
+      <div class="capture-actions">
+        <label class="btn-label primary">
+          <input type="file" id="receiveCameraInput" accept="image/*" capture="environment" hidden>
+          📷 Take Photo of New Item
+        </label>
+        <label class="btn-label">
+          <input type="file" id="receiveGalleryInput" accept="image/*" hidden>
+          🖼 Choose from Gallery
+        </label>
+      </div>
+      <button type="button" class="compact" id="btnReceiveManual">Skip photo &amp; fill manually</button>
+    </div>
+
+    <img id="receivePreviewImg" class="photo-preview" alt="Captured label preview" hidden>
+
+    <div class="extract-status" id="extractStatus" hidden>
+      <div class="spinner" id="extractSpinner"></div>
+      <span id="extractStatusText">Reading label with Gemini…</span>
+    </div>
+
+    <div class="toast" id="extractErrorBox" style="border-left-color:var(--danger)" hidden></div>
+  </div>
+
+  <!-- Step 2: Review & Confirm -->
+  <form class="receive-card" id="receiveStep2" hidden>
+    <div class="panel-hdr">
+      <h2>Review &amp; Confirm Batch</h2>
+      <button type="button" class="compact" id="btnRetakePhoto">↺ Retake Photo</button>
+    </div>
+
+    <div class="form-grid">
+      <div class="field span-2">
+        <label for="recSubstance">Substance Name *</label>
+        <input type="text" id="recSubstance" required placeholder="e.g. Sodium chloride">
+      </div>
+
+      <div class="field">
+        <label for="recQty">Quantity &amp; Unit</label>
+        <div class="qty-row">
+          <input type="number" id="recQty" step="any" min="0" placeholder="500">
+          <select id="recUnit">
+            <option value="g">g</option>
+            <option value="mg">mg</option>
+            <option value="kg">kg</option>
+            <option value="mL">mL</option>
+            <option value="L">L</option>
+            <option value="uL">µL</option>
+            <option value="units">units</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="recState">Container State</label>
+        <select id="recState">
+          <option value="Unopened stock" selected>Unopened stock</option>
+          <option value="In cabinet / location">In cabinet / location</option>
+          <option value="Out on bench">Out on bench</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="recLot">Lot Number</label>
+        <input type="text" id="recLot" placeholder="e.g. SLCL1234">
+      </div>
+
+      <div class="field">
+        <label for="recExpiry">Expiry Date</label>
+        <input type="date" id="recExpiry">
+      </div>
+
+      <div class="field span-2">
+        <label for="recVendorItem">Linked Vendor SKU</label>
+        <select id="recVendorItem">
+          <option value="">None (unlinked)</option>
+        </select>
+      </div>
+
+      <!-- Discrepancy Chooser (Bottle Label vs Vendor Item) -->
+      <div class="field span-2" id="discrepancyWrap" hidden>
+        <div class="discrepancy-box">
+          <div class="discrepancy-title">⚠ Discrepancy: Bottle Label vs. eLabFTW Vendor Item</div>
+          <div style="font-size:0.82rem;color:var(--muted)">
+            Choose which hazard &amp; storage profile to apply to this batch:
+          </div>
+          <div class="discrepancy-grid" id="discrepancyGrid"></div>
+          <label class="putaway-check-row" id="updateVendorRow" style="padding:8px 10px;font-size:0.82rem" hidden>
+            <input type="checkbox" id="chkUpdateVendorItem">
+            <span id="lblUpdateVendorItem">Also update the eLabFTW Vendor Item with the bottle's hazards &amp; storage class</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="field span-2">
+        <label for="recStorage">
+          <span>Storage Location</span>
+          <span class="coshh-badge" id="recCoshhBadge" hidden></span>
+        </label>
+        <select id="recStorage">
+          <option value="">Select storage location…</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="recAprilTag">AprilTag # (first bottle)</label>
+        <input type="number" id="recAprilTag" min="0" max="586" placeholder="Optional (e.g. 305)">
+      </div>
+
+      <div class="field">
+        <label for="recBottleCount">Bottles in this lot</label>
+        <input type="number" id="recBottleCount" min="1" max="20" value="1">
+      </div>
+
+      <div class="field span-2" id="recProcQtyWrap" hidden>
+        <label for="recProcQty">Procurement qty to mark received (1 for multi-pack, or match bottle count)</label>
+        <input type="number" id="recProcQty" min="0" max="50" value="1">
+      </div>
+
+      <div class="field span-2">
+        <label for="recNotes">Notes (Supplier / Cat # / Label Notes)</label>
+        <textarea id="recNotes" placeholder="Supplier, catalogue number, hazard notes…"></textarea>
+      </div>
+    </div>
+
+    <div class="toast" id="receiveSubmitError" style="border-left-color:var(--danger)" hidden></div>
+
+    <button type="submit" class="primary" id="btnCreateBatch">Add Batch to eLabFTW</button>
+  </form>
+
+  <!-- Step 3: Print Labels -->
+  <div class="receive-card" id="receiveStep3" hidden>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:1.5rem">🖨</span>
+      <div>
+        <h2>Step 3 · Print Labels</h2>
+        <div class="mono" style="color:var(--gold);font-size:0.9rem" id="doneBatchCode"></div>
+      </div>
+    </div>
+
+    <div class="done-summary" id="doneSummary"></div>
+
+    <div class="label-box" id="receiveLabelsBox" hidden></div>
+
+    <div id="afterPrintContinueWrap" hidden>
+      <button type="button" class="primary" id="btnContinueToPutaway" style="width:100%">Continue to SDS &amp; Put-Away →</button>
+    </div>
+
+    <div class="skip-print-row">
+      <button type="button" class="btn-subtle-link" id="btnSkipPrinting">Skip printing →</button>
+    </div>
+  </div>
+
+  <!-- Step 4: Acknowledge GHS/SDS & Confirm Put-Away -->
+  <div class="receive-card" id="receiveStep4" hidden>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:1.5rem">✅</span>
+      <div>
+        <h2>Step 4 · Safety &amp; Put-Away</h2>
+        <div class="mono" style="color:var(--gold);font-size:0.9rem" id="putawayBatchCode"></div>
+      </div>
+    </div>
+
+    <div class="putaway-notice" id="putawayNoticeBox"></div>
+
+    <label class="putaway-check-row" id="putawayCheckRow">
+      <input type="checkbox" id="chkPutawayConfirm">
+      <span id="putawayCheckLabel">I have noted the hazards and placed this item in its assigned location.</span>
+    </label>
+
+    <div class="toast" id="putawayErrorBox" style="border-left-color:var(--danger)" hidden></div>
+
+    <div id="putawayActionButtons" style="display:grid;gap:10px">
+      <button type="button" class="primary" id="btnConfirmPutaway" disabled>✓ Confirm Stored in Location</button>
+      <button type="button" id="btnDelayPutaway">Put away later · Scan next item</button>
+    </div>
+
+    <div id="putawayConfirmedWrap" hidden style="display:grid;gap:10px">
+      <div class="label-print-status ok" id="putawayConfirmedMsg">✓ Confirmed stored in location &amp; recorded in eLabFTW</div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px">
+        <a id="btnDoneOpenElab" class="btn-label primary" href="#" target="_blank" rel="noopener" style="flex:1 1 180px">↗ Open in eLabFTW</a>
+        <button type="button" id="btnReceiveAnother" style="flex:1 1 180px">Receive Another Item</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 1B: 🧪 MEDIA PREP -->
+<section class="receive-wrap" id="mediaStage" hidden>
+  <div class="receive-card">
+    <div class="panel-hdr">
+      <div>
+        <h2>Make Media / Solution</h2>
+        <div style="color:var(--muted);font-size:0.82rem">Pick a recipe &amp; volume, find ingredients with AprilTags, scan your reusable bottle (#100–#299), and log the batch + experiment in eLabFTW.</div>
+      </div>
+      <button type="button" class="compact" id="btnMediaReset">↺ Reset</button>
+    </div>
+
+    <!-- Parent Recipe Return Breadcrumb (when making a missing sub-stock) -->
+    <div id="mediaParentBanner" hidden style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.4);font-size:0.84rem">
+      <span id="mediaParentText"></span>
+      <button type="button" class="compact" id="btnMediaBackParent">← Back</button>
+    </div>
+
+    <!-- Step 1: Recipe & Volume -->
+    <div style="display:grid;gap:10px">
+      <div class="field" style="margin:0">
+        <label for="mediaRecipeSearch">1. Media / Solution Recipe</label>
+        <input type="text" id="mediaRecipeSearch" placeholder="Search recipes (e.g. BMGY, YPD, PTM1, 10X YNB, BSM)…" autocomplete="off" style="margin-bottom:6px">
+        <select id="mediaRecipeSelect">
+          <option value="">Select a media or solution recipe…</option>
+        </select>
+        <div id="mediaSearchResults" hidden style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div>
+      </div>
+
+      <div id="mediaVolRow" hidden style="display:grid;gap:6px">
+        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+          <div class="field" style="flex:1 1 160px;margin:0">
+            <label for="mediaVolumeInput">Target Volume (mL)</label>
+            <input type="number" id="mediaVolumeInput" min="1" max="100000" step="any" placeholder="1000">
+          </div>
+          <div id="mediaMetaBadges" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"></div>
+        </div>
+        <div class="media-vol-presets">
+          <button type="button" class="compact" data-media-vol="50">50 mL</button>
+          <button type="button" class="compact" data-media-vol="100">100 mL</button>
+          <button type="button" class="compact" data-media-vol="250">250 mL</button>
+          <button type="button" class="compact" data-media-vol="500">500 mL</button>
+          <button type="button" class="compact" data-media-vol="1000">1000 mL</button>
+          <button type="button" class="compact" data-media-vol="3500">3500 mL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live AprilTag Camera Drawer (shared for Find Ingredient & Scan Bottle) -->
+    <div id="mediaCamPanel" hidden style="display:grid;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <strong id="mediaCamStatus" style="font-size:0.86rem;color:var(--gold)">📷 Camera active — point at AprilTag…</strong>
+        <button type="button" class="compact" id="btnMediaCloseCam">✕ Close Camera</button>
+      </div>
+      <div class="media-cam-wrap">
+        <canvas id="mediaCanvas" width="640" height="480"></canvas>
+      </div>
+    </div>
+
+    <!-- Workspace once a recipe is loaded -->
+    <div id="mediaWorkspace" hidden style="display:grid;gap:16px">
+
+      <!-- Step 2: Scaled Ingredients -->
+      <div style="display:grid;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0;font-size:0.95rem">2. Ingredients (<span id="mediaIngProgress">0 / 0 added</span>)</h3>
+          <button type="button" class="compact" id="btnMediaScanAnyIng">📷 Scan Ingredient Tag</button>
+        </div>
+        <div id="mediaMissingBanner" hidden style="padding:10px 12px;border-radius:10px;border:1px solid rgba(239,68,68,0.5);background:rgba(239,68,68,0.1);color:#fca5a5;font-size:0.83rem;line-height:1.45"></div>
+        <div id="mediaIngredientsList" style="display:grid;gap:8px"></div>
+      </div>
+
+      <!-- Step 3: Prep Protocol Steps -->
+      <div id="mediaStepsWrap" hidden style="display:grid;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h3 style="margin:0;font-size:0.95rem">3. Prep Steps <span id="mediaTemplateTag" class="mono" style="font-size:0.76rem;color:var(--muted)"></span></h3>
+        </div>
+        <div id="mediaCoshhBanner" hidden class="toast" style="margin:0"></div>
+        <div id="mediaStepsList" style="display:grid;gap:6px"></div>
+      </div>
+
+      <!-- Step 4: Destination Reusable Bottle (#100..#299) -->
+      <div style="display:grid;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0;font-size:0.95rem">4. Destination Bottle (Vessel AprilTag #100–#299)</h3>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="primary compact" id="btnMediaScanVessel">📷 Scan Bottle Tag</button>
+            <button type="button" class="compact" id="btnMediaToggleRegVessel">+ New Vessel</button>
+          </div>
+        </div>
+
+        <div class="field" style="margin:0">
+          <select id="mediaVesselSelect">
+            <option value="">No reusable vessel selected (or scan bottle #100–#299)…</option>
+          </select>
+        </div>
+
+        <div id="mediaVesselStatusCard" class="media-vessel-card" hidden></div>
+
+        <!-- Inline Register New Vessel form -->
+        <div id="mediaRegVesselForm" hidden class="media-vessel-card">
+          <strong style="font-size:0.88rem">Register New Reusable Bottle (VES-NNN)</strong>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div class="field" style="margin:0">
+              <label for="regVesType">Bottle Type</label>
+              <input type="text" id="regVesType" value="GL45 borosilicate bottle" placeholder="e.g. GL45 borosilicate bottle">
+            </div>
+            <div class="field" style="margin:0">
+              <label for="regVesCap">Capacity (mL)</label>
+              <input type="number" id="regVesCap" value="1000" min="10" max="50000">
+            </div>
+            <div class="field" style="margin:0">
+              <label for="regVesTag">AprilTag (#100–#299)</label>
+              <input type="number" id="regVesTag" min="100" max="299">
+            </div>
+            <div class="field" style="margin:0">
+              <label for="regVesTare">Dry Tare Weight (g, optional)</label>
+              <input type="number" id="regVesTare" step="0.1" placeholder="e.g. 512.0">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="primary compact" id="btnRegVesselSubmit">Save Vessel &amp; Print AprilTag</button>
+            <button type="button" class="compact" id="btnRegVesselCancel">Cancel</button>
+          </div>
+          <div id="regVesselToast" class="toast" hidden></div>
+          <div id="regVesselLabelBox" class="label-box" hidden></div>
+        </div>
+      </div>
+
+      <!-- Step 5: Storage, Expiry, Optional Photo & Complete -->
+      <div style="display:grid;gap:10px;border-top:1px solid var(--border);padding-top:12px">
+        <h3 style="margin:0;font-size:0.95rem">5. Storage, Photo &amp; Finish</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="field" style="margin:0">
+            <label for="mediaStorageSelect">Storage Location</label>
+            <select id="mediaStorageSelect"></select>
+          </div>
+          <div class="field" style="margin:0">
+            <label for="mediaExpiryInput">Expiry Date</label>
+            <input type="date" id="mediaExpiryInput">
+            <div id="mediaExpiryHint" style="font-size:0.74rem;color:var(--muted);margin-top:3px"></div>
+          </div>
+        </div>
+        <div class="field" style="margin:0">
+          <label for="mediaNotesInput">Prep Notes (optional)</label>
+          <input type="text" id="mediaNotesInput" placeholder="e.g. final pH 6.02, autoclaved 20 min liquid cycle">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="mediaPhotoInput">Bottle Photo (optional — attaches to batch &amp; experiment)</label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <input type="file" id="mediaPhotoInput" accept="image/*" capture="environment" style="font-size:0.82rem">
+            <button type="button" class="compact" id="btnMediaClearPhoto" hidden>✕ Remove Photo</button>
+          </div>
+          <img id="mediaPhotoPreview" class="media-photo-preview" hidden alt="Prepared bottle preview">
+        </div>
+
+        <div class="toast" id="mediaErrToast" hidden></div>
+        <button type="button" class="primary" id="btnMediaComplete">✓ Create Batch + Experiment &amp; Preview Label</button>
+      </div>
+
+      <!-- Completion & Changeable Media Label Print Card -->
+      <div id="mediaDoneCard" hidden class="media-vessel-card ready" style="gap:10px">
+        <div style="font-weight:700;font-size:0.95rem;color:#86efac" id="mediaDoneTitle"></div>
+        <div id="mediaDoneLinks" style="display:flex;gap:12px;flex-wrap:wrap;font-size:0.84rem"></div>
+        <div id="mediaDoneLabelBox" class="label-box" hidden></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="primary compact" id="btnMediaDoneBackParent" hidden>← Return to Parent Recipe</button>
+          <button type="button" class="compact" id="btnMediaMakeAnother">Make Another Media Batch</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- TAB 3: ✓ AUDIT / CHECK -->
+<section class="receive-wrap" id="auditStage" hidden>
+  <div class="receive-card">
+    <div class="panel-hdr">
+      <div>
+        <h2>Shelf Audit / Check</h2>
+        <div style="color:var(--muted);font-size:0.82rem">Pick a shelf (or scan its location tag), then sweep the camera across every bottle to spot anything missing or misplaced.</div>
+      </div>
+      <button type="button" class="compact" id="btnAuditReset">↺ Reset</button>
+    </div>
+
+    <div class="field">
+      <label for="auditLocationSelect">Location to Audit</label>
+      <select id="auditLocationSelect">
+        <option value="">Select a shelf, fridge, or tub (or scan a shelf tag)…</option>
+      </select>
+    </div>
+
+    <div class="audit-cam-wrap">
+      <canvas id="auditCanvas" width="640" height="480"></canvas>
+    </div>
+
+    <div id="auditWorkspace" hidden style="display:grid;gap:12px">
+      <div style="display:grid;gap:6px">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.86rem">
+          <strong id="auditProgressText">0 / 0 found</strong>
+          <span class="mono" style="color:var(--muted);font-size:0.78rem" id="auditCountsSub"></span>
+        </div>
+        <div class="audit-progress-track">
+          <div class="audit-progress-fill" id="auditProgressFill"></div>
+        </div>
+      </div>
+
+      <div id="auditUnexpectedWrap" hidden style="display:grid;gap:6px">
+        <div style="font-weight:700;font-size:0.86rem;color:var(--warn, #f59e0b)">⚠ Unexpected / Misplaced Here (<span id="auditUnexpectedCount">0</span>)</div>
+        <div id="auditUnexpectedList" style="display:grid;gap:6px"></div>
+      </div>
+
+      <div id="auditMissingWrap" style="display:grid;gap:6px">
+        <div style="font-weight:700;font-size:0.86rem">Still Missing / Not Yet Seen (<span id="auditMissingCount">0</span>)</div>
+        <div id="auditMissingList" style="display:grid;gap:6px"></div>
+      </div>
+
+      <div id="auditFoundWrap" hidden style="display:grid;gap:6px">
+        <div style="font-weight:700;font-size:0.86rem;color:#86efac">✓ Confirmed Present (<span id="auditFoundCount">0</span>)</div>
+        <div id="auditFoundList" style="display:grid;gap:6px"></div>
+      </div>
+
+      <label class="putaway-check-row" id="auditFlagMissingRow" style="padding:10px 12px;font-size:0.84rem">
+        <input type="checkbox" id="chkAuditFlagMissing" checked>
+        <span>Flag remaining unfound items as <strong>Discrepancy / Missing</strong> in eLabFTW</span>
+      </label>
+
+      <div class="toast" id="auditResultToast" hidden></div>
+
+      <button type="button" class="primary" id="btnAuditFinish">✓ Finish Audit &amp; Save to eLabFTW</button>
+    </div>
+  </div>
+</section>
+
+<!-- TAB 4: LIST -->
+<section class="list-wrap" id="listStage" hidden>
+  <div class="list-toolbar">
+    <input type="text" id="listSearchInput" placeholder="Filter by name, code, #tag, or shelf…" autocomplete="off">
+    <div class="pill-toggle" role="tablist">
+      <button id="pillItems" class="active" role="tab">Bottles &amp; Vessels</button>
+      <button id="pillShelves" role="tab">Shelves</button>
+    </div>
+  </div>
+  <div class="list-rows" id="listRows"></div>
+</section>
+
+<!-- LABEL PRINT MODAL -->
+<div class="modal-backdrop" id="labelModal" hidden role="dialog" aria-modal="true" aria-labelledby="labelModalTitle">
+  <div class="label-modal-sheet" id="labelModalSheet">
+    <div class="label-modal-hdr">
+      <div>
+        <h2 id="labelModalTitle">Print Zebra Labels</h2>
+        <div class="label-modal-sub" id="labelModalSub">32 × 12 mm thermal labels</div>
+      </div>
+      <button type="button" class="modal-close-btn" id="btnCloseLabelModal" aria-label="Close">✕</button>
+    </div>
+    <div id="labelModalBody"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  let BOOT = null;
+  let DETECTOR = null;
+  let CURRENT_TAB = "scan"; // "scan" | "receive" | "audit" | "list"
+  let AUDIT_STORAGE_ID = null;
+  let AUDIT_FOUND_IDS = new Set();
+  let AUDIT_UNEXPECTED_IDS = new Set();
+  const auditCanvas = document.getElementById("auditCanvas");
+  const auditCtx = auditCanvas.getContext("2d");
+  const mediaCanvas = document.getElementById("mediaCanvas");
+  const mediaCtx = mediaCanvas.getContext("2d");
+  let LIST_MODE = "items"; // "items" | "shelves"
+  let TARGET_QUERY = "";
+  let PINNED_STORAGE_ID = null;
+  let LAST_SCENE_EVAL = null;
+  let LAST_EVAL_KEY = "";
+  let LAST_DETECTIONS = [];
+  let AR_HIT_BOXES = [];
+
+  let CAM_STREAM = null;
+  let TORCH_ON = false;
+  let STILL_IMAGE = null;
+  let toastTimer = null;
+
+  // Receive workflow state
+  let RECEIVE_IMAGE_DATA_URL = null;
+  let LAST_EXTRACT_DATA = null;
+  let RECEIVE_HAZARD_SOURCE = "vendor"; // "bottle" | "vendor"
+  let LAST_CREATED_BATCH = null;
+  const PENDING_PUTAWAY_KEY = "inventory_ar_pending_putaway_v1";
+
+  const SRC_W = 760;
+  const SRC_H = 570;
+  const srcCanvas = document.createElement("canvas");
+  srcCanvas.width = SRC_W;
+  srcCanvas.height = SRC_H;
+  const srcCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
+
+  const arCanvas = document.getElementById("arCanvas");
+  const arCtx = arCanvas.getContext("2d");
+  const camVideo = document.getElementById("camVideo");
+
+  function escapeHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function truncateText(str, maxLen) {
+    str = String(str || "");
+    return str.length <= maxLen ? str : str.slice(0, maxLen - 1) + "…";
+  }
+
+  function makeEvalKey(detections) {
+    const parts = detections.map(
+      (d) => `${d.tag_id}@${Math.round(d.cx * 25)},${Math.round(d.cy * 25)}`
+    );
+    return `${parts.join("|")}::pin=${PINNED_STORAGE_ID || ""}::q=${TARGET_QUERY}`;
+  }
+
+  let evalInFlight = false;
+  async function syncSceneEvaluationWithServer(detections) {
+    const key = makeEvalKey(detections);
+    if (key === LAST_EVAL_KEY || evalInFlight) return;
+    evalInFlight = true;
+    try {
+      const resp = await fetch("/api/evaluate-scene", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          detections: detections.map((d) => ({ tag_id: d.tag_id, cx: d.cx, cy: d.cy })),
+          pinned_storage_id: PINNED_STORAGE_ID,
+          target_query: TARGET_QUERY,
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        data._server = true;
+        LAST_SCENE_EVAL = data;
+        LAST_EVAL_KEY = key;
+        updateDomFromEvaluation(data);
+      }
+    } catch (e) {
+      // ignore transient network error
+    } finally {
+      evalInFlight = false;
+    }
+  }
+
+  function drawArOverlay(detections, evalData) {
+    arCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+    AR_HIT_BOXES = [];
+
+    const detByTag = new Map();
+    detections.forEach((d) => detByTag.set(d.tag_id, d));
+
+    const bottleEvalByTag = new Map();
+    if (evalData && Array.isArray(evalData.bottles)) {
+      evalData.bottles.forEach((b) => bottleEvalByTag.set(b.tag_id, b));
+    }
+
+    const hasTargetQuery = Boolean(TARGET_QUERY.trim());
+
+    if (evalData && Array.isArray(evalData.bottles)) {
+      evalData.bottles.forEach((b) => {
+        if (b.anchor_tag_id && detByTag.has(b.anchor_tag_id) && detByTag.has(b.tag_id)) {
+          const bDet = detByTag.get(b.tag_id);
+          const aDet = detByTag.get(b.anchor_tag_id);
+          arCtx.save();
+          arCtx.beginPath();
+          arCtx.setLineDash([6, 5]);
+          arCtx.lineWidth = 2;
+          arCtx.strokeStyle = b.is_misplaced ? "rgba(239, 68, 68, 0.85)" : "rgba(16, 185, 129, 0.75)";
+          arCtx.moveTo(bDet.x, bDet.y);
+          arCtx.lineTo(aDet.x, aDet.y);
+          arCtx.stroke();
+          arCtx.restore();
+        }
+      });
+    }
+
+    detections.forEach((det) => {
+      const info = BOOT && BOOT.tags[String(det.tag_id)];
+      const bEval = bottleEvalByTag.get(det.tag_id);
+      const isTarget = bEval ? bEval.is_target : false;
+      const dim = hasTargetQuery && !isTarget && (!info || info.pool !== "location");
+
+      let strokeColor = "#ffcb05";
+      let badgeBg = "#ffcb05";
+      let badgeFg = "#000000";
+      let statusLabel = "TAG #" + String(det.tag_id).padStart(3, "0");
+
+      if (info && info.pool === "location") {
+        strokeColor = "#38bdf8";
+        badgeBg = "#0284c7";
+        badgeFg = "#ffffff";
+        statusLabel = `📍 SHELF #${String(det.tag_id).padStart(3, "0")} · ${info.temperature} °C`;
+      } else if (bEval) {
+        if (isTarget) {
+          strokeColor = "#ffcb05";
+          badgeBg = "#ffcb05";
+          badgeFg = "#000000";
+          statusLabel = "🎯 TARGET · " + bEval.headline;
+        } else if (bEval.is_misplaced) {
+          strokeColor = "#ef4444";
+          badgeBg = "#dc2626";
+          badgeFg = "#ffffff";
+          statusLabel = bEval.headline;
+        } else if (bEval.status === "in_place") {
+          strokeColor = "#10b981";
+          badgeBg = "#059669";
+          badgeFg = "#ffffff";
+          statusLabel = bEval.headline;
+        } else if (bEval.status === "allowed_elsewhere") {
+          strokeColor = "#f59e0b";
+          badgeBg = "#d97706";
+          badgeFg = "#000000";
+          statusLabel = bEval.headline;
+        } else {
+          strokeColor = "#a3a3a3";
+          badgeBg = "#262626";
+          badgeFg = "#ffffff";
+          statusLabel = bEval.headline;
+        }
+      }
+
+      arCtx.save();
+      if (dim) arCtx.globalAlpha = 0.35;
+
+      const c = det.corners;
+      if (c && c.length === 4) {
+        arCtx.beginPath();
+        arCtx.moveTo(c[0].x, c[0].y);
+        arCtx.lineTo(c[1].x, c[1].y);
+        arCtx.lineTo(c[2].x, c[2].y);
+        arCtx.lineTo(c[3].x, c[3].y);
+        arCtx.closePath();
+        arCtx.lineWidth = isTarget ? 4 : 3;
+        arCtx.strokeStyle = strokeColor;
+        arCtx.stroke();
+        arCtx.fillStyle = strokeColor + "22";
+        arCtx.fill();
+      }
+
+      if (isTarget) {
+        const pulse = 54 + 8 * Math.sin(Date.now() / 140);
+        arCtx.beginPath();
+        arCtx.arc(det.x, det.y, pulse, 0, Math.PI * 2);
+        arCtx.lineWidth = 3;
+        arCtx.strokeStyle = "#ffcb05";
+        arCtx.stroke();
+      }
+
+      const cardW = info && info.pool === "location" ? 220 : 256;
+      const cardH = info && info.pool === "location" ? 50 : 82;
+      const cardX = Math.max(8, Math.min(SRC_W - cardW - 8, det.x - cardW / 2));
+      const cardY = info && info.pool === "location"
+        ? Math.min(SRC_H - cardH - 8, det.y + 42)
+        : Math.max(54, det.y - cardH - 54);
+
+      arCtx.beginPath();
+      arCtx.moveTo(det.x, det.y - 26);
+      arCtx.lineTo(det.x, cardY + cardH);
+      arCtx.lineWidth = 2;
+      arCtx.strokeStyle = strokeColor;
+      arCtx.stroke();
+
+      arCtx.fillStyle = "rgba(8, 8, 10, 0.92)";
+      arCtx.strokeStyle = strokeColor;
+      arCtx.lineWidth = isTarget ? 2.5 : 1.5;
+      arCtx.beginPath();
+      arCtx.roundRect(cardX, cardY, cardW, cardH, 7);
+      arCtx.fill();
+      arCtx.stroke();
+
+      arCtx.fillStyle = badgeBg;
+      arCtx.beginPath();
+      arCtx.roundRect(cardX + 1, cardY + 1, cardW - 2, 19, [6, 6, 0, 0]);
+      arCtx.fill();
+
+      arCtx.fillStyle = badgeFg;
+      arCtx.font = "600 10.5px 'JetBrains Mono', monospace";
+      arCtx.fillText(truncateText(statusLabel, 34), cardX + 7, cardY + 14);
+
+      const elabUrl = (bEval && bEval.elab_url) || (info && info.elab_url) || null;
+      AR_HIT_BOXES.push({
+        tag_id: det.tag_id,
+        tagX: det.x,
+        tagY: det.y,
+        cardX: cardX,
+        cardY: cardY,
+        cardW: cardW,
+        cardH: cardH,
+        elabUrl: elabUrl,
+      });
+
+      arCtx.fillStyle = "#ffffff";
+      arCtx.font = "700 12px 'Manrope', sans-serif";
+      const mainTitle = info
+        ? (info.pool === "location" ? info.title : `#${String(det.tag_id).padStart(3, "0")} ${info.code} · ${info.substance_name}`)
+        : (BOOT ? `Unregistered Tag #${det.tag_id}` : `Tag #${String(det.tag_id).padStart(3, "0")}`);
+      arCtx.fillText(truncateText(mainTitle, 35), cardX + 7, cardY + 35);
+
+      if (info && info.pool !== "location") {
+        const sig = bEval ? bEval.ghs_signal : (info.profile ? info.profile.ghs_signal : "None");
+        const words = bEval && bEval.ghs_words && bEval.ghs_words.length
+          ? bEval.ghs_words.join("·")
+          : "Non-haz";
+        const reqTemp = bEval ? bEval.req_temp : (info.profile ? info.profile.req_temp : "RT");
+        arCtx.fillStyle = sig === "Danger" ? "#fca5a5" : (sig === "Warning" ? "#ffcb05" : "#9ca3af");
+        arCtx.font = "500 10px 'JetBrains Mono', monospace";
+        arCtx.fillText(
+          truncateText(`${sig !== "None" ? sig.toUpperCase() + ": " + words : "CLP: Non-haz"} · ${info.quantity || ""} (${reqTemp} °C)`, 38),
+          cardX + 7,
+          cardY + 51
+        );
+
+        const homeLoc =
+          (bEval && bEval.expected_storage_short) ||
+          info.current_storage_short ||
+          info.location ||
+          "Unassigned";
+        if (bEval && bEval.is_misplaced) {
+          arCtx.fillStyle = "#fecaca";
+          arCtx.font = "600 10.5px 'Inter', sans-serif";
+          arCtx.fillText(
+            truncateText(`⚠ Should be: ${homeLoc}`, 37),
+            cardX + 7,
+            cardY + 69
+          );
+        } else {
+          arCtx.fillStyle = "#6ee7b7";
+          arCtx.font = "600 10.5px 'Inter', sans-serif";
+          arCtx.fillText(
+            truncateText(`📍 Home: ${homeLoc}`, 37),
+            cardX + 7,
+            cardY + 69
+          );
+        }
+      }
+
+      arCtx.restore();
+    });
+  }
+
+  function updateDomFromEvaluation(evalData) {
+    if (!evalData) return;
+
+    const ctxMethod = document.getElementById("contextMethodBadge");
+    const ctxText = document.getElementById("contextText");
+    const ctxPill = document.getElementById("contextPill");
+    const btnPin = document.getElementById("btnPinShelf");
+
+    const sc = evalData.scene_context || {};
+    const hasContext = Boolean(sc.storage_id || PINNED_STORAGE_ID);
+    ctxPill.hidden = !hasContext;
+
+    if (hasContext) {
+      const methodLabels = {
+        shelf_tag: "SHELF",
+        multi_shelf_proximity: "TUB 2D",
+        equipment_tag: "EQUIP",
+        pinned_shelf: "PINNED",
+        peer_consensus: "INFERRED",
+        peer_conflict: "CONFLICT",
+      };
+      ctxMethod.textContent = methodLabels[sc.method] || "SHELF";
+      ctxText.textContent = sc.short_path || "Pinned shelf";
+      if (PINNED_STORAGE_ID && sc.storage_id === PINNED_STORAGE_ID) {
+        btnPin.textContent = "📌 Pinned";
+        btnPin.classList.add("primary");
+      } else if (PINNED_STORAGE_ID) {
+        btnPin.textContent = "📌 Unpin";
+        btnPin.classList.add("primary");
+      } else {
+        btnPin.textContent = "📌";
+        btnPin.classList.remove("primary");
+      }
+    }
+
+    const alertBanner = document.getElementById("sceneAlertBanner");
+    const alertLines = [];
+    if (evalData.co_location_alerts && evalData.co_location_alerts.length > 0) {
+      evalData.co_location_alerts.forEach((a) => {
+        alertLines.push(`<strong>🚨 ${escapeHtml(a.title)}</strong>${escapeHtml(a.detail)}`);
+      });
+    }
+    if (evalData.misplaced_bottles && evalData.misplaced_bottles.length > 0) {
+      evalData.misplaced_bottles.forEach((mb) => {
+        const why = mb.reasons && mb.reasons[0] ? mb.reasons[0] : "Misplaced container.";
+        alertLines.push(
+          `<strong>⚠ #${String(mb.tag_id).padStart(3, "0")} ${escapeHtml(mb.code)} (${escapeHtml(mb.substance_name)})</strong>` +
+          `${escapeHtml(why)} → Move to <u>${escapeHtml(mb.expected_storage_short)}</u>.`
+        );
+      });
+    }
+    if (alertLines.length > 0) {
+      alertBanner.innerHTML = alertLines.join('<hr style="border:none;border-top:1px solid rgba(255,255,255,0.2);margin:6px 0">');
+      alertBanner.hidden = false;
+    } else {
+      alertBanner.hidden = true;
+    }
+
+    const targetBanner = document.getElementById("targetBanner");
+    if (TARGET_QUERY.trim()) {
+      targetBanner.hidden = false;
+      const matches = evalData.target_matches || [];
+      const tTitle = document.getElementById("targetBannerTitle");
+      const tSub = document.getElementById("targetBannerSub");
+      const tStatus = document.getElementById("targetBannerStatus");
+
+      if (matches.length > 0) {
+        const m = matches[0];
+        tTitle.innerHTML = `🎯 <strong>#${String(m.tag_id).padStart(3, "0")} · ${escapeHtml(m.code)} — ${escapeHtml(m.substance_name)}</strong>`;
+        tSub.textContent = `Home: ${m.expected_storage_path || m.expected_storage_short}${m.expected_tag_id ? ` (Tag #${String(m.expected_tag_id).padStart(3, "0")})` : ""}`;
+        targetBanner.onclick = () => {
+          if (m.elab_url) window.open(m.elab_url, "_blank", "noopener");
+        };
+        if (m.in_view) {
+          tStatus.textContent = "IN VIEW";
+          tStatus.classList.add("found");
+          if (navigator.vibrate && !tStatus.dataset.vibrated) {
+            navigator.vibrate([70, 40, 110]);
+            tStatus.dataset.vibrated = "1";
+          }
+        } else {
+          tStatus.textContent = "SEARCHING…";
+          tStatus.classList.remove("found");
+          delete tStatus.dataset.vibrated;
+        }
+      } else {
+        tTitle.innerHTML = `No match for "<strong>${escapeHtml(TARGET_QUERY)}</strong>"`;
+        tSub.textContent = "Try #tag, code (BCH-001), or chemical name.";
+        tStatus.textContent = "NO MATCH";
+        tStatus.classList.remove("found");
+        targetBanner.onclick = null;
+      }
+    } else {
+      targetBanner.hidden = true;
+    }
+
+    const panel = document.getElementById("detectedPanel");
+    const layout = document.getElementById("scanLayout");
+    const grid = document.getElementById("detectedGrid");
+    const hdr = document.getElementById("visibleHdr");
+    const bottles = evalData.bottles || [];
+
+    if (bottles.length === 0) {
+      panel.hidden = true;
+      layout.classList.remove("has-bottles");
+      grid.innerHTML = "";
+      return;
+    }
+
+    panel.hidden = false;
+    layout.classList.add("has-bottles");
+    hdr.textContent = `Detected (${bottles.length})`;
+
+    grid.innerHTML = bottles
+      .map((b) => {
+        const cardCls = [
+          "bottle-card",
+          b.is_misplaced ? "wrong" : (b.status === "in_place" ? "in-place" : ""),
+          b.is_target ? "target-match" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        const ghsWords = b.ghs_words && b.ghs_words.length ? b.ghs_words.join(" · ") : "Non-haz";
+        const canMoveHere = Boolean(b.observed_storage_id && b.observed_storage_id !== b.expected_storage_id);
+        return `
+          <div class="${cardCls}" data-elab-url="${escapeHtml(b.elab_url)}">
+            <div class="bc-top">
+              <span class="tag-badge">#${String(b.tag_id).padStart(3, "0")} · ${escapeHtml(b.code)}</span>
+              <span class="status-pill ${b.status}">${escapeHtml(b.headline)}</span>
+            </div>
+            <div class="bc-title">${escapeHtml(b.substance_name)}</div>
+            <div class="bc-meta">
+              <span class="ghs-pill ${b.ghs_signal}">${b.ghs_signal === "None" ? "Non-haz" : escapeHtml(b.ghs_signal.toUpperCase() + ": " + ghsWords)}</span>
+              <span>${escapeHtml(b.quantity || "")}</span>
+              <span>${escapeHtml(b.req_temp || "RT")} °C</span>
+            </div>
+            <div class="bc-loc ${b.is_misplaced ? "wrong" : "ok"}">
+              <strong>Home:</strong> ${escapeHtml(b.expected_storage_short)} ${b.expected_tag_id ? `(#${String(b.expected_tag_id).padStart(3, "0")})` : ""}
+            </div>
+            <div class="bc-actions">
+              <button type="button" class="ok-btn" data-act="verify" data-item-id="${b.item_id}">✓ Verify</button>
+              <button type="button" data-act="checkout_bench" data-item-id="${b.item_id}">🧪 Bench</button>
+              ${canMoveHere ? `<button type="button" class="primary" data-act="move" data-item-id="${b.item_id}" data-sid="${b.observed_storage_id}">📦 Move Here</button>` : ""}
+              <button type="button" data-print-item="${b.item_id}">🖨 Labels</button>
+              <button type="button" data-act="mark_low_reorder" data-item-id="${b.item_id}">📉 Reorder</button>
+              <button type="button" class="danger-btn" data-act="flag_discrepancy" data-item-id="${b.item_id}">⚠ Flag</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    grid.querySelectorAll("[data-elab-url]").forEach((el) => {
+      el.addEventListener("click", () => {
+        if (el.dataset.elabUrl) {
+          window.open(el.dataset.elabUrl, "_blank", "noopener");
+        }
+      });
+    });
+
+    grid.querySelectorAll("[data-print-item]").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        openLabelModal(Number(btn.dataset.printItem));
+      });
+    });
+
+    grid.querySelectorAll("[data-act]").forEach((btn) => {
+      btn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        const itemId = Number(btn.dataset.itemId);
+        const act = btn.dataset.act;
+        const sid = btn.dataset.sid ? Number(btn.dataset.sid) : null;
+        await runItemAction(itemId, act, sid);
+      });
+    });
+  }
+
+  function showActionToast(msg, color) {
+    const toast = document.getElementById("actionToast");
+    toast.hidden = false;
+    toast.style.borderLeftColor = color || "var(--gold)";
+    toast.textContent = msg;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.hidden = true;
+    }, 4500);
+  }
+
+  async function runItemAction(itemId, action, storageId) {
+    showActionToast(`Updating eLabFTW #${itemId} (${action})…`, "var(--gold)");
+    try {
+      const resp = await fetch(`/api/items/${itemId}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: action,
+          storage_id: storageId,
+          reason: LAST_SCENE_EVAL && LAST_SCENE_EVAL.scene_context
+            ? `Seen at ${LAST_SCENE_EVAL.scene_context.short_path}`
+            : "",
+        }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        showActionToast(`✗ Blocked: ${data.detail || "Action failed"}`, "var(--danger)");
+        return;
+      }
+      if (action === "mark_low_reorder") {
+        let msg = data.procurement_request_id
+          ? `📉 ${data.item.code}: Marked Low & created Procurement Req #${data.procurement_request_id}`
+          : `📉 ${data.item.code}: Marked Low / reorder`;
+        if (data.sds_gate && Array.isArray(data.sds_gate.warnings) && data.sds_gate.warnings.length) {
+          msg += ` · ⚠ ${data.sds_gate.warnings[0]}`;
+        }
+        showActionToast(msg, "var(--ok)");
+        loadOpenProcurement();
+      } else {
+        showActionToast(
+          `✓ ${data.item.code}: ${data.item.container_state} at ${data.item.current_storage_short}`,
+          "var(--ok)"
+        );
+      }
+      await loadBootstrap(true);
+      LAST_EVAL_KEY = "";
+    } catch (e) {
+      showActionToast(`✗ Error: ${e.message}`, "var(--danger)");
+    }
+  }
+
+  function setTargetQuery(q) {
+    TARGET_QUERY = q.trim();
+    document.getElementById("targetInput").value = TARGET_QUERY;
+    document.getElementById("btnClearTarget").hidden = !TARGET_QUERY;
+    LAST_EVAL_KEY = "";
+    if (!TARGET_QUERY) {
+      document.getElementById("targetBanner").hidden = true;
+    }
+    if (BOOT && LAST_DETECTIONS.length === 0) {
+      syncSceneEvaluationWithServer([]);
+    }
+  }
+
+  /* List Tab */
+  function renderList() {
+    if (!BOOT) return;
+    const container = document.getElementById("listRows");
+    const q = document.getElementById("listSearchInput").value.trim().toLowerCase();
+
+    if (LIST_MODE === "items") {
+      const filtered = (BOOT.items || []).filter((item) => {
+        if (!q) return true;
+        const hay = `#${item.tag_id} ${item.code} ${item.substance_name} ${item.current_storage_short || ""} ${item.location || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="color:var(--muted);padding:16px;text-align:center">No matching bottles or vessels.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((item) => {
+          const p = item.profile || {};
+          const sig = p.ghs_signal || "None";
+          const home = item.current_storage_short || item.location || "Unassigned";
+          return `
+            <div class="list-row" data-elab-url="${escapeHtml(item.elab_url || "")}">
+              <div class="lr-main">
+                <div class="lr-title">
+                  <span class="mono" style="color:var(--gold)">#${String(item.tag_id).padStart(3, "0")}</span>
+                  · <strong>${escapeHtml(item.code)}</strong> — ${escapeHtml(item.substance_name)}
+                </div>
+                <div class="lr-sub">
+                  <span>📍 ${escapeHtml(home)}</span>
+                  <span class="ghs-pill ${sig}">${sig === "None" ? "Non-haz" : escapeHtml(sig)}</span>
+                </div>
+              </div>
+              <div class="lr-actions">
+                <button type="button" class="lr-btn" data-reorder-item="${item.item_id}" title="Mark Low &amp; Request Reorder" aria-label="Mark Low and Request Reorder">📉</button>
+                <button type="button" class="lr-btn" data-print-item="${item.item_id}" title="Print Zebra labels" aria-label="Print Zebra labels">🖨</button>
+                <button type="button" class="primary lr-btn" data-find-tag="${item.tag_id}">🎯 Find</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      container.querySelectorAll("[data-elab-url]").forEach((row) => {
+        row.addEventListener("click", () => {
+          if (row.dataset.elabUrl) window.open(row.dataset.elabUrl, "_blank", "noopener");
+        });
+      });
+      container.querySelectorAll("[data-print-item]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openLabelModal(Number(btn.dataset.printItem));
+        });
+      });
+      container.querySelectorAll("[data-reorder-item]").forEach((btn) => {
+        btn.addEventListener("click", async (ev) => {
+          ev.stopPropagation();
+          await runItemAction(Number(btn.dataset.reorderItem), "mark_low_reorder", null);
+        });
+      });
+      container.querySelectorAll("[data-find-tag]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          setTargetQuery(btn.dataset.findTag);
+          switchTab("scan");
+        });
+      });
+    } else {
+      const filtered = (BOOT.locations || []).filter((loc) => {
+        if (!q) return true;
+        const hay = `#${loc.tag_id} ${loc.short_path} ${loc.full_path} ${loc.temperature}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="color:var(--muted);padding:16px;text-align:center">No matching shelves.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered
+        .map((loc) => `
+          <div class="list-row" data-elab-url="${escapeHtml(loc.elab_url || "")}">
+            <div class="lr-main">
+              <div class="lr-title">
+                <span class="mono" style="color:#38bdf8">#${String(loc.tag_id).padStart(3, "0")}</span>
+                · <strong>${escapeHtml(loc.short_path)}</strong>
+              </div>
+              <div class="lr-sub">
+                <span>${escapeHtml(loc.temperature)} °C</span>
+                <span>${escapeHtml((loc.allowed_classes || []).join(", "))}</span>
+              </div>
+            </div>
+            <button type="button" class="lr-btn" data-pin-loc="${loc.storage_id}">📌 Pin</button>
+          </div>
+        `)
+        .join("");
+
+      container.querySelectorAll("[data-elab-url]").forEach((row) => {
+        row.addEventListener("click", () => {
+          if (row.dataset.elabUrl) window.open(row.dataset.elabUrl, "_blank", "noopener");
+        });
+      });
+      container.querySelectorAll("[data-pin-loc]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          PINNED_STORAGE_ID = Number(btn.dataset.pinLoc);
+          LAST_EVAL_KEY = "";
+          switchTab("scan");
+        });
+      });
+    }
+  }
+
+  /* Shelf Audit / Check Tab */
+  function getExpectedAuditItems(storageId) {
+    if (!BOOT || !storageId) return [];
+    return (BOOT.items || []).filter(
+      (it) =>
+        (it.pool === "chemical" || it.pool === "batch" || it.pool === "vessel") &&
+        !it.retired &&
+        Number(it.current_storage_id) === Number(storageId)
+    );
+  }
+
+  function populateAuditLocations() {
+    if (!BOOT) return;
+    const sel = document.getElementById("auditLocationSelect");
+    const prev = sel.value || (AUDIT_STORAGE_ID ? String(AUDIT_STORAGE_ID) : "");
+    const locs = Array.isArray(BOOT.locations) ? BOOT.locations : [];
+    sel.innerHTML =
+      `<option value="">Select a shelf, fridge, or tub (or scan a shelf tag)…</option>` +
+      locs
+        .map((loc) => {
+          const n = getExpectedAuditItems(loc.storage_id).length;
+          const badge = n > 0 ? ` (${n} ${n === 1 ? "item" : "items"})` : " (empty)";
+          return `<option value="${escapeHtml(loc.storage_id)}">${escapeHtml(loc.short_path)}${escapeHtml(badge)}</option>`;
+        })
+        .join("");
+    if (prev) sel.value = prev;
+  }
+
+  function selectAuditLocation(storageId) {
+    AUDIT_STORAGE_ID = storageId ? Number(storageId) : null;
+    AUDIT_FOUND_IDS = new Set();
+    AUDIT_UNEXPECTED_IDS = new Set();
+    document.getElementById("auditLocationSelect").value = AUDIT_STORAGE_ID ? String(AUDIT_STORAGE_ID) : "";
+    document.getElementById("auditResultToast").hidden = true;
+    renderAuditChecklist();
+  }
+
+  function handleAuditDetections(detections) {
+    if (!BOOT || !Array.isArray(detections)) return;
+    const tags = BOOT.tags || {};
+    let changed = false;
+
+    for (const d of detections) {
+      const info = tags[String(d.tag_id)];
+      if (!info) continue;
+      if (info.pool === "location" && !AUDIT_STORAGE_ID && info.storage_id) {
+        selectAuditLocation(info.storage_id);
+        if (navigator.vibrate) navigator.vibrate(40);
+        return;
+      }
+      if (!AUDIT_STORAGE_ID) continue;
+      if (info.pool === "chemical" || info.pool === "batch" || info.pool === "vessel") {
+        const iid = Number(info.item_id);
+        if (Number(info.current_storage_id) === Number(AUDIT_STORAGE_ID)) {
+          if (!AUDIT_FOUND_IDS.has(iid)) {
+            AUDIT_FOUND_IDS.add(iid);
+            changed = true;
+            if (navigator.vibrate) navigator.vibrate(40);
+          }
+        } else if (!AUDIT_UNEXPECTED_IDS.has(iid)) {
+          AUDIT_UNEXPECTED_IDS.add(iid);
+          changed = true;
+          if (navigator.vibrate) navigator.vibrate([40, 40, 40]);
+        }
+      }
+    }
+    if (changed) renderAuditChecklist();
+  }
+
+  function drawAuditOverlay(detections) {
+    auditCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+    const tags = (BOOT && BOOT.tags) || {};
+    for (const d of detections || []) {
+      const info = tags[String(d.tag_id)];
+      let color = "#9ca3af";
+      let label = `#${String(d.tag_id).padStart(3, "0")}`;
+      if (info) {
+        if (info.pool === "location") {
+          color = "#eab308";
+          label = `📍 ${info.short_path || info.code}`;
+        } else if (AUDIT_STORAGE_ID && Number(info.current_storage_id) === Number(AUDIT_STORAGE_ID)) {
+          color = "#22c55e";
+          label = `✓ ${info.code}`;
+        } else {
+          color = "#f59e0b";
+          label = `⚠ ${info.code} (belongs elsewhere)`;
+        }
+      }
+      if (Array.isArray(d.corners) && d.corners.length === 4) {
+        auditCtx.strokeStyle = color;
+        auditCtx.lineWidth = 4;
+        auditCtx.beginPath();
+        auditCtx.moveTo(d.corners[0][0], d.corners[0][1]);
+        for (let i = 1; i < 4; i++) auditCtx.lineTo(d.corners[i][0], d.corners[i][1]);
+        auditCtx.closePath();
+        auditCtx.stroke();
+      }
+      const x = Math.max(8, Math.min(SRC_W - 180, (d.cx || 0.5) * SRC_W - 60));
+      const y = Math.max(24, (d.cy || 0.5) * SRC_H - 18);
+      auditCtx.fillStyle = "rgba(0,0,0,0.75)";
+      auditCtx.fillRect(x - 4, y - 16, Math.min(260, label.length * 8 + 14), 22);
+      auditCtx.fillStyle = color;
+      auditCtx.font = "700 13px 'JetBrains Mono', monospace";
+      auditCtx.fillText(label, x + 2, y);
+    }
+  }
+
+  function renderAuditChecklist() {
+    const ws = document.getElementById("auditWorkspace");
+    if (!AUDIT_STORAGE_ID) {
+      ws.hidden = true;
+      return;
+    }
+    ws.hidden = false;
+
+    const expected = getExpectedAuditItems(AUDIT_STORAGE_ID);
+    const missing = expected.filter((it) => !AUDIT_FOUND_IDS.has(Number(it.item_id)));
+    const found = expected.filter((it) => AUDIT_FOUND_IDS.has(Number(it.item_id)));
+    const unexpected = [...AUDIT_UNEXPECTED_IDS]
+      .map((iid) => (BOOT.items || []).find((it) => Number(it.item_id) === iid))
+      .filter(Boolean);
+
+    const total = expected.length;
+    const pct = total > 0 ? Math.round((found.length / total) * 100) : 100;
+    const fill = document.getElementById("auditProgressFill");
+    fill.style.width = `${pct}%`;
+    fill.classList.toggle("complete", missing.length === 0);
+
+    document.getElementById("auditProgressText").textContent =
+      total === 0
+        ? "No bottles expected on this shelf"
+        : (missing.length === 0 ? `✓ All ${total} items accounted for!` : `${found.length} / ${total} confirmed`);
+    document.getElementById("auditCountsSub").textContent =
+      `${missing.length} missing · ${unexpected.length} unexpected`;
+
+    const missingWrap = document.getElementById("auditMissingWrap");
+    document.getElementById("auditMissingCount").textContent = String(missing.length);
+    missingWrap.hidden = missing.length === 0;
+    document.getElementById("auditMissingList").innerHTML = missing
+      .map((it) => `
+        <div class="audit-row">
+          <div>
+            <div><span class="mono" style="color:var(--gold)">#${String(it.tag_id ?? "—").padStart(3, "0")}</span> · <strong>${escapeHtml(it.code)}</strong></div>
+            <div style="color:var(--muted);font-size:0.8rem">${escapeHtml(it.substance_name)}</div>
+          </div>
+          <button type="button" class="compact" data-audit-mark-found="${it.item_id}">✓ Mark Found</button>
+        </div>
+      `)
+      .join("");
+
+    const foundWrap = document.getElementById("auditFoundWrap");
+    document.getElementById("auditFoundCount").textContent = String(found.length);
+    foundWrap.hidden = found.length === 0;
+    document.getElementById("auditFoundList").innerHTML = found
+      .map((it) => `
+        <div class="audit-row found">
+          <div>
+            <div><span class="mono" style="color:#86efac">✓ #${String(it.tag_id ?? "—").padStart(3, "0")}</span> · <strong>${escapeHtml(it.code)}</strong></div>
+            <div style="color:var(--muted);font-size:0.8rem">${escapeHtml(it.substance_name)}</div>
+          </div>
+          <button type="button" class="btn-subtle-link" data-audit-unmark="${it.item_id}">Undo</button>
+        </div>
+      `)
+      .join("");
+
+    const unexpWrap = document.getElementById("auditUnexpectedWrap");
+    document.getElementById("auditUnexpectedCount").textContent = String(unexpected.length);
+    unexpWrap.hidden = unexpected.length === 0;
+    document.getElementById("auditUnexpectedList").innerHTML = unexpected
+      .map((it) => `
+        <div class="audit-row unexpected">
+          <div>
+            <div><span class="mono" style="color:var(--warn, #f59e0b)">⚠ #${String(it.tag_id ?? "—").padStart(3, "0")}</span> · <strong>${escapeHtml(it.code)}</strong> — ${escapeHtml(it.substance_name)}</div>
+            <div style="color:var(--muted);font-size:0.78rem">Home: ${escapeHtml(it.current_storage_short || "Unassigned")}</div>
+          </div>
+          <button type="button" class="primary compact" data-audit-move-here="${it.item_id}">📦 Move Here</button>
+        </div>
+      `)
+      .join("");
+
+    document.getElementById("auditFlagMissingRow").hidden = missing.length === 0;
+
+    ws.querySelectorAll("[data-audit-mark-found]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        AUDIT_FOUND_IDS.add(Number(btn.dataset.auditMarkFound));
+        renderAuditChecklist();
+      });
+    });
+    ws.querySelectorAll("[data-audit-unmark]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        AUDIT_FOUND_IDS.delete(Number(btn.dataset.auditUnmark));
+        renderAuditChecklist();
+      });
+    });
+    ws.querySelectorAll("[data-audit-move-here]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const iid = Number(btn.dataset.auditMoveHere);
+        await runItemAction(iid, "move", AUDIT_STORAGE_ID);
+        AUDIT_UNEXPECTED_IDS.delete(iid);
+        AUDIT_FOUND_IDS.add(iid);
+        renderAuditChecklist();
+      });
+    });
+  }
+
+  /* Camera & CV Loop */
+  let lastFrameMs = performance.now();
+  function tickLoop() {
+    requestAnimationFrame(tickLoop);
+    if (CURRENT_TAB !== "scan" && CURRENT_TAB !== "audit" && !(CURRENT_TAB === "media" && MEDIA_CAM_MODE)) return;
+
+    const now = performance.now();
+    if (now - lastFrameMs < 32) return;
+    lastFrameMs = now;
+
+    if (CAM_STREAM && camVideo.readyState >= 2) {
+      srcCtx.drawImage(camVideo, 0, 0, SRC_W, SRC_H);
+    } else if (STILL_IMAGE) {
+      srcCtx.fillStyle = "#000";
+      srcCtx.fillRect(0, 0, SRC_W, SRC_H);
+      srcCtx.drawImage(STILL_IMAGE, 0, 0, SRC_W, SRC_H);
+    } else {
+      renderCameraStandbyPlaceholder();
+      if (CURRENT_TAB === "audit") {
+        auditCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+      } else if (CURRENT_TAB === "media") {
+        mediaCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+      } else {
+        arCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+      }
+      return;
+    }
+
+    if (!DETECTOR) {
+      if (CURRENT_TAB === "audit") {
+        auditCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+      } else if (CURRENT_TAB === "media") {
+        mediaCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+      } else {
+        arCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+      }
+      return;
+    }
+
+    const imgData = srcCtx.getImageData(0, 0, SRC_W, SRC_H);
+    const detections = DETECTOR.detect(imgData, { maxHamming: 2 });
+    LAST_DETECTIONS = detections;
+
+    if (CURRENT_TAB === "audit") {
+      handleAuditDetections(detections);
+      drawAuditOverlay(detections);
+      return;
+    }
+    if (CURRENT_TAB === "media") {
+      handleMediaDetections(detections);
+      drawMediaOverlay(detections);
+      return;
+    }
+
+    if (BOOT) {
+      syncSceneEvaluationWithServer(detections);
+    }
+    drawArOverlay(detections, LAST_SCENE_EVAL);
+  }
+
+  function renderCameraStandbyPlaceholder() {
+    srcCtx.fillStyle = "#0a0a0c";
+    srcCtx.fillRect(0, 0, SRC_W, SRC_H);
+    srcCtx.fillStyle = "#a3a3a3";
+    srcCtx.font = "600 15px 'Inter', sans-serif";
+    srcCtx.textAlign = "center";
+    srcCtx.fillText(
+      "Starting camera… or tap 📷 Start Camera / 🖼 Scan Photo",
+      SRC_W / 2,
+      SRC_H / 2
+    );
+    srcCtx.textAlign = "start";
+  }
+
+  function canvasPointFromEvent(ev) {
+    const rect = arCanvas.getBoundingClientRect();
+    const clientX = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
+    const clientY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
+    return {
+      x: ((clientX - rect.left) / rect.width) * SRC_W,
+      y: ((clientY - rect.top) / rect.height) * SRC_H,
+    };
+  }
+
+  arCanvas.addEventListener("pointerdown", (ev) => {
+    const pt = canvasPointFromEvent(ev);
+    for (let i = AR_HIT_BOXES.length - 1; i >= 0; i--) {
+      const box = AR_HIT_BOXES[i];
+      const inCard =
+        pt.x >= box.cardX &&
+        pt.x <= box.cardX + box.cardW &&
+        pt.y >= box.cardY &&
+        pt.y <= box.cardY + box.cardH;
+      const dx = pt.x - box.tagX;
+      const dy = pt.y - box.tagY;
+      const inTag = dx * dx + dy * dy <= 70 * 70;
+      if ((inCard || inTag) && box.elabUrl) {
+        window.open(box.elabUrl, "_blank", "noopener");
+        return;
+      }
+    }
+  });
+
+  async function startMobileCamera() {
+    const btnStart = document.getElementById("btnStartCam");
+    try {
+      if (CAM_STREAM) {
+        CAM_STREAM.getTracks().forEach((t) => t.stop());
+      }
+      STILL_IMAGE = null;
+      TORCH_ON = false;
+      CAM_STREAM = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+      camVideo.srcObject = CAM_STREAM;
+      await camVideo.play();
+      btnStart.hidden = true;
+
+      const track = CAM_STREAM.getVideoTracks()[0];
+      const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+      const btnTorch = document.getElementById("btnTorch");
+      btnTorch.hidden = !caps.torch;
+      btnTorch.classList.remove("active-torch");
+    } catch (e) {
+      btnStart.hidden = false;
+      document.getElementById("btnTorch").hidden = true;
+    }
+  }
+
+  function stopMobileCamera() {
+    if (CAM_STREAM) {
+      CAM_STREAM.getTracks().forEach((t) => t.stop());
+      CAM_STREAM = null;
+    }
+    camVideo.srcObject = null;
+    document.getElementById("btnTorch").hidden = true;
+  }
+
+  function switchTab(tab) {
+    CURRENT_TAB = tab;
+    document.getElementById("tabScan").classList.toggle("active", tab === "scan");
+    document.getElementById("tabMedia").classList.toggle("active", tab === "media");
+    document.getElementById("tabReceive").classList.toggle("active", tab === "receive");
+    document.getElementById("tabAudit").classList.toggle("active", tab === "audit");
+    document.getElementById("tabList").classList.toggle("active", tab === "list");
+
+    document.getElementById("tabScan").setAttribute("aria-selected", String(tab === "scan"));
+    document.getElementById("tabMedia").setAttribute("aria-selected", String(tab === "media"));
+    document.getElementById("tabReceive").setAttribute("aria-selected", String(tab === "receive"));
+    document.getElementById("tabAudit").setAttribute("aria-selected", String(tab === "audit"));
+    document.getElementById("tabList").setAttribute("aria-selected", String(tab === "list"));
+
+    document.getElementById("scanStage").hidden = tab !== "scan";
+    document.getElementById("mediaStage").hidden = tab !== "media";
+    document.getElementById("receiveStage").hidden = tab !== "receive";
+    document.getElementById("auditStage").hidden = tab !== "audit";
+    document.getElementById("listStage").hidden = tab !== "list";
+
+    if (tab === "scan" || tab === "audit" || (tab === "media" && MEDIA_CAM_MODE)) {
+      if (!CAM_STREAM && !STILL_IMAGE) {
+        startMobileCamera();
+      }
+    } else {
+      stopMobileCamera();
+    }
+    if (tab === "audit") {
+      populateAuditLocations();
+      renderAuditChecklist();
+    }
+    if (tab === "media") {
+      loadMediaRecipes(false);
+    }
+    LAST_EVAL_KEY = "";
+  }
+
+  /* Receive Tab Logic */
+  function populateReceiveSelects() {
+    if (!BOOT) return;
+
+    const vendorSel = document.getElementById("recVendorItem");
+    const ext = (LAST_EXTRACT_DATA && LAST_EXTRACT_DATA.extracted) || LAST_EXTRACT_DATA || {};
+    const curVendor = vendorSel.value || ext.matched_vendor_item_id || "";
+    const vendorItems = Array.isArray(BOOT.vendor_items) ? BOOT.vendor_items : [];
+    vendorSel.innerHTML =
+      `<option value="">None (unlinked)</option>` +
+      vendorItems
+        .map((v) => {
+          const vid = v.item_id ?? v.id ?? "";
+          const catSuffix = v.catalog_number ? ` (${v.catalog_number})` : "";
+          const label = `${v.title || v.name || `SKU #${vid}`}${catSuffix}`;
+          return `<option value="${escapeHtml(vid)}">${escapeHtml(label)}</option>`;
+        })
+        .join("");
+    if (curVendor !== "" && curVendor !== null) {
+      vendorSel.value = String(curVendor);
+    }
+
+    const storageSel = document.getElementById("recStorage");
+    const curStorage = storageSel.value || (LAST_EXTRACT_DATA && LAST_EXTRACT_DATA.suggested_storage_id) || "";
+    const locations = Array.isArray(BOOT.locations) ? BOOT.locations : [];
+    storageSel.innerHTML =
+      `<option value="">Select storage location…</option>` +
+      locations
+        .map((loc) => {
+          const tempStr = loc.temperature !== undefined && loc.temperature !== null ? ` (${loc.temperature} °C)` : "";
+          return `<option value="${escapeHtml(loc.storage_id)}">${escapeHtml(loc.short_path)}${escapeHtml(tempStr)}</option>`;
+        })
+        .join("");
+    if (curStorage !== "" && curStorage !== null) {
+      storageSel.value = String(curStorage);
+    }
+  }
+
+  function resizeImageToJpegDataUrl(file, maxEdge = 1280, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxEdge || h > maxEdge) {
+          if (w >= h) {
+            h = Math.round((h * maxEdge) / w);
+            w = maxEdge;
+          } else {
+            w = Math.round((w * maxEdge) / h);
+            h = maxEdge;
+          }
+        }
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Could not decode selected image"));
+      };
+      img.src = url;
+    });
+  }
+
+  let LAST_PROCUREMENT_DATA = null;
+  let EXPECTED_COLLAPSED = false;
+
+  async function loadOpenProcurement() {
+    try {
+      const resp = await fetch("/api/procurement/open");
+      if (!resp.ok) return;
+      LAST_PROCUREMENT_DATA = await resp.json();
+      renderOpenProcurement();
+    } catch (_) {}
+  }
+
+  function renderOpenProcurement() {
+    const card = document.getElementById("expectedDeliveriesCard");
+    const countEl = document.getElementById("expectedDeliveriesCount");
+    const bodyEl = document.getElementById("expectedDeliveriesBody");
+    const poEl = document.getElementById("poReadyWrap");
+    const data = LAST_PROCUREMENT_DATA || {};
+    const openReqs = Array.isArray(data.open_requests) ? data.open_requests : [];
+    const readyPos = Array.isArray(data.ready_pos) ? data.ready_pos : [];
+    const poSummary = data.po_summary || {};
+
+    countEl.textContent = String(openReqs.length);
+    card.hidden = openReqs.length === 0 && readyPos.length === 0;
+    if (card.hidden) return;
+
+    if (readyPos.length > 0) {
+      poEl.hidden = false;
+      poEl.innerHTML = readyPos
+        .map((p) => `<div class="po-ready-banner">✓ ${escapeHtml(p.po_ready_message || `PO ${p.po_ref} fully received.`)}</div>`)
+        .join("");
+    } else {
+      poEl.hidden = true;
+      poEl.innerHTML = "";
+    }
+
+    bodyEl.hidden = EXPECTED_COLLAPSED;
+    document.getElementById("btnToggleExpected").textContent = EXPECTED_COLLAPSED ? "Show" : "Hide";
+    if (EXPECTED_COLLAPSED) return;
+
+    const byPo = new Map();
+    openReqs.forEach((r) => {
+      const k = r.po_ref || "Unassigned PO";
+      if (!byPo.has(k)) byPo.set(k, []);
+      byPo.get(k).push(r);
+    });
+
+    bodyEl.innerHTML = [...byPo.entries()]
+      .map(([po, rows]) => {
+        const ps = poSummary[po];
+        const prog = ps ? `${ps.received_lines}/${ps.total_lines} lines received` : `${rows.length} open`;
+        const linesHtml = rows
+          .map((r) => {
+            const sdsWarn = r.sds_gate && Array.isArray(r.sds_gate.warnings) && r.sds_gate.warnings.length
+              ? `<span class="ghs-pill warn" title="${escapeHtml(r.sds_gate.warnings.join("; "))}">⚠ ${escapeHtml(r.sds_gate.warnings[0])}</span>`
+              : "";
+            const kindPill = r.is_consumable
+              ? `<span class="ghs-pill none">Non-chemical</span>`
+              : formatGhsBadgeHtml(r.ghs_signal, r.h_statements, []);
+            const primaryBtn = r.is_consumable
+              ? `<button type="button" class="primary compact" data-quick-receive="${r.id}">✓ Received (no tag)</button>
+                 <button type="button" class="compact" data-scan-vendor="${r.entity_id}">📷 Scan &amp; Tag</button>`
+              : `<button type="button" class="primary compact" data-scan-vendor="${r.entity_id}">📷 Scan &amp; Tag</button>
+                 <button type="button" class="compact" data-quick-receive="${r.id}">✓ Received (no tag)</button>`;
+            return `
+              <div class="po-line">
+                <div class="po-line-info">
+                  <div><strong>${escapeHtml(r.entity_title)}</strong> <span class="mono" style="color:var(--muted);font-size:0.78rem">(${r.qty_received}/${r.qty_ordered})</span></div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">${kindPill}${sdsWarn}</div>
+                </div>
+                <div class="po-line-actions">${primaryBtn}</div>
+              </div>
+            `;
+          })
+          .join("");
+        return `
+          <div class="po-group">
+            <div class="po-group-hdr">
+              <span class="mono" style="color:var(--gold)">${escapeHtml(po)}</span>
+              <span style="color:var(--muted);font-weight:500">${escapeHtml(prog)}</span>
+            </div>
+            ${linesHtml}
+          </div>
+        `;
+      })
+      .join("");
+
+    bodyEl.querySelectorAll("[data-quick-receive]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const prId = Number(btn.dataset.quickReceive);
+        btn.disabled = true;
+        btn.textContent = "Saving…";
+        try {
+          const resp = await fetch(`/api/procurement/${prId}/receive-consumable`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ qty: 1 }),
+          });
+          const res = await resp.json().catch(() => ({}));
+          if (!resp.ok) throw new Error(res.detail || `HTTP ${resp.status}`);
+          const poMsg = res.po_status && res.po_status.po_ready_message
+            ? ` · ${res.po_status.po_ready_message}`
+            : "";
+          showActionToast(`✓ Req #${prId} marked received (${res.qty_received}/${res.qty_ordered})${poMsg}`, "var(--ok)");
+          await loadOpenProcurement();
+        } catch (e) {
+          btn.disabled = false;
+          btn.textContent = "✓ Received (no tag)";
+          showActionToast(`✗ ${e.message}`, "var(--danger)");
+        }
+      });
+    });
+
+    bodyEl.querySelectorAll("[data-scan-vendor]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const vid = Number(btn.dataset.scanVendor);
+        const match = (BOOT && BOOT.vendor_items || []).find((v) => Number(v.id) === vid);
+        resetReceiveFlow();
+        document.getElementById("captureBox").hidden = false;
+        if (match) {
+          showReceiveStep2({
+            extracted: {
+              substance_name: match.title,
+              catalog_number: match.catalog_number || "",
+              matched_vendor_item_id: match.id,
+              ghs_signal: match.ghs_signal || "None",
+              h_statements: match.h_statements || [],
+              storage_temp: match.storage_temp || "RT",
+            },
+            suggested_storage_id: match.default_storage_id,
+            suggested_storage_short: match.default_storage_short,
+            default_hazard_source: "vendor",
+          });
+        }
+      });
+    });
+  }
+
+  function loadPendingPutaway() {
+    try {
+      const raw = localStorage.getItem(PENDING_PUTAWAY_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function savePendingPutaway(list) {
+    try {
+      localStorage.setItem(PENDING_PUTAWAY_KEY, JSON.stringify(list));
+    } catch (_) {}
+    renderPendingPutawayQueue();
+  }
+
+  function addPendingPutaway(item) {
+    const list = loadPendingPutaway().filter((x) => Number(x.item_id) !== Number(item.item_id));
+    list.push(item);
+    savePendingPutaway(list);
+  }
+
+  function removePendingPutaway(itemId) {
+    const list = loadPendingPutaway().filter((x) => Number(x.item_id) !== Number(itemId));
+    savePendingPutaway(list);
+  }
+
+  function formatGhsBadgeHtml(ghsSignal, hStatements, ghsWords) {
+    const sig = String(ghsSignal || "None");
+    const hList = Array.isArray(hStatements)
+      ? hStatements.filter((h) => h && String(h).toLowerCase() !== "not classified")
+      : [];
+    const words = Array.isArray(ghsWords) ? ghsWords.filter(Boolean) : [];
+    if (sig === "None" && hList.length === 0) {
+      return `<span class="ghs-pill none">CLP: Non-hazardous</span>`;
+    }
+    const cls = sig === "Danger" ? "" : "warn";
+    const parts = [];
+    if (sig !== "None") parts.push(sig.toUpperCase());
+    if (hList.length) parts.push(hList.join(", "));
+    if (words.length) parts.push(words.join(" · "));
+    return `<span class="ghs-pill ${cls}">⚠ ${escapeHtml(parts.join(" · "))}</span>`;
+  }
+
+  function renderPendingPutawayQueue() {
+    const list = loadPendingPutaway();
+    const card = document.getElementById("pendingPutawayCard");
+    const countEl = document.getElementById("pendingPutawayCount");
+    const badgeEl = document.getElementById("receivePendingBadge");
+    const listEl = document.getElementById("pendingPutawayList");
+
+    countEl.textContent = String(list.length);
+    badgeEl.textContent = String(list.length);
+    badgeEl.hidden = list.length === 0;
+    card.hidden = list.length === 0;
+    if (list.length === 0) {
+      listEl.innerHTML = "";
+      return;
+    }
+
+    listEl.innerHTML = list
+      .map((it) => {
+        const ghsHtml = formatGhsBadgeHtml(it.ghs_signal, it.h_statements, it.ghs_words);
+        const sdsLink = it.sds_url
+          ? `<a href="${escapeHtml(it.sds_url)}" target="_blank" rel="noopener" style="font-size:0.78rem;color:var(--gold)">↗ SDS</a>`
+          : "";
+        const tagStr = it.apriltag_id !== null && it.apriltag_id !== undefined
+          ? `#${String(it.apriltag_id).padStart(3, "0")}`
+          : "No tag";
+        return `
+          <div class="pending-item-card" data-pending-id="${escapeHtml(it.item_id)}">
+            <div class="pending-item-hdr">
+              <div>
+                <strong class="mono">${escapeHtml(it.code || `Item #${it.item_id}`)}</strong>
+                <span style="color:var(--muted);font-size:0.82rem;margin-left:6px">${escapeHtml(tagStr)}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px">${ghsHtml}${sdsLink}</div>
+            </div>
+            <div style="font-size:0.86rem">${escapeHtml(it.substance_name || it.title || "")}</div>
+            <label class="putaway-check-row" style="padding:8px 10px;font-size:0.82rem">
+              <input type="checkbox" data-pending-chk="${escapeHtml(it.item_id)}">
+              <span>Note hazards above &amp; confirm stored in <strong>${escapeHtml(it.storage_short || it.storage_full_path || "assigned shelf")}</strong></span>
+            </label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button type="button" class="primary compact" data-pending-confirm="${escapeHtml(it.item_id)}" disabled>✓ Confirm Stored</button>
+              <a href="${escapeHtml(it.elab_url || "#")}" target="_blank" rel="noopener" class="btn-subtle-link">↗ ELN</a>
+              <button type="button" class="btn-subtle-link" data-pending-dismiss="${escapeHtml(it.item_id)}" style="margin-left:auto">Dismiss</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    listEl.querySelectorAll("[data-pending-chk]").forEach((chk) => {
+      chk.addEventListener("change", () => {
+        const iid = chk.dataset.pendingChk;
+        const btn = listEl.querySelector(`[data-pending-confirm="${iid}"]`);
+        if (btn) btn.disabled = !chk.checked;
+      });
+    });
+
+    listEl.querySelectorAll("[data-pending-confirm]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const iid = Number(btn.dataset.pendingConfirm);
+        btn.disabled = true;
+        btn.textContent = "Confirming…";
+        try {
+          const resp = await fetch(`/api/items/${iid}/action`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "confirm_putaway" }),
+          });
+          if (!resp.ok) {
+            const d = await resp.json().catch(() => ({}));
+            throw new Error(d.detail || `HTTP ${resp.status}`);
+          }
+          removePendingPutaway(iid);
+          loadBootstrap(true);
+        } catch (e) {
+          btn.disabled = false;
+          btn.textContent = `✗ Retry (${e.message})`;
+        }
+      });
+    });
+
+    listEl.querySelectorAll("[data-pending-dismiss]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        removePendingPutaway(Number(btn.dataset.pendingDismiss));
+      });
+    });
+  }
+
+  function renderDiscrepancyChooser(disc, selectedSource) {
+    const wrap = document.getElementById("discrepancyWrap");
+    const grid = document.getElementById("discrepancyGrid");
+    const updateRow = document.getElementById("updateVendorRow");
+    const updateLbl = document.getElementById("lblUpdateVendorItem");
+    const updateChk = document.getElementById("chkUpdateVendorItem");
+
+    if (!disc || !disc.has_discrepancy || !disc.vendor) {
+      wrap.hidden = true;
+      grid.innerHTML = "";
+      updateRow.hidden = true;
+      updateChk.checked = false;
+      return;
+    }
+
+    RECEIVE_HAZARD_SOURCE = selectedSource === "bottle" ? "bottle" : "vendor";
+    wrap.hidden = false;
+
+    const b = disc.bottle;
+    const v = disc.vendor;
+    const renderCard = (sourceKey, title, data, recommended) => {
+      const selCls = RECEIVE_HAZARD_SOURCE === sourceKey ? "selected" : "";
+      const recTag = recommended ? `<span style="color:var(--gold);font-size:0.75rem">Recommended</span>` : "";
+      const ghsHtml = formatGhsBadgeHtml(data.ghs_signal, data.h_statements, data.ghs_words);
+      return `
+        <button type="button" class="discrepancy-opt ${selCls}" data-hazard-choice="${sourceKey}">
+          <div class="discrepancy-opt-hdr">
+            <span>${RECEIVE_HAZARD_SOURCE === sourceKey ? "●" : "○"} ${escapeHtml(title)}</span>
+            ${recTag}
+          </div>
+          <div>${ghsHtml}</div>
+          <div class="discrepancy-opt-meta">
+            <div>Temp: <strong>${escapeHtml(data.storage_temp || "RT")}</strong></div>
+            <div>Shelf: <strong>${escapeHtml(data.default_storage_short || "—")}</strong></div>
+          </div>
+        </button>
+      `;
+    };
+
+    grid.innerHTML =
+      renderCard("bottle", "Bottle Label (Scanned)", b, Boolean(disc.bottle_stricter)) +
+      renderCard("vendor", `Vendor Item #${v.vendor_item_id}`, v, !disc.bottle_stricter);
+
+    updateRow.hidden = RECEIVE_HAZARD_SOURCE !== "bottle";
+    updateLbl.textContent = `Also update Vendor Item #${v.vendor_item_id} (${v.vendor_title}) in eLabFTW with bottle hazards & storage`;
+    if (RECEIVE_HAZARD_SOURCE !== "bottle") {
+      updateChk.checked = false;
+    }
+
+    grid.querySelectorAll("[data-hazard-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chosen = btn.dataset.hazardChoice;
+        renderDiscrepancyChooser(disc, chosen);
+        const chosenData = chosen === "bottle" ? disc.bottle : disc.vendor;
+        if (chosenData && chosenData.default_storage_id) {
+          document.getElementById("recStorage").value = String(chosenData.default_storage_id);
+        }
+        const coshhBadge = document.getElementById("recCoshhBadge");
+        if (chosenData && chosenData.class_label) {
+          coshhBadge.textContent = chosenData.class_label;
+          coshhBadge.hidden = false;
+        }
+      });
+    });
+  }
+
+  function showReceiveStep4(batch) {
+    LAST_CREATED_BATCH = batch;
+    document.getElementById("receiveStep1").hidden = true;
+    document.getElementById("receiveStep2").hidden = true;
+    document.getElementById("receiveStep3").hidden = true;
+    document.getElementById("receiveStep4").hidden = false;
+
+    const batchCode = batch.code || `Item #${batch.item_id}`;
+    document.getElementById("putawayBatchCode").textContent = `${batchCode} — ${batch.substance_name || batch.title || ""}`;
+
+    const isHaz = (batch.ghs_signal && batch.ghs_signal !== "None") || (Array.isArray(batch.h_statements) && batch.h_statements.length > 0);
+    const noticeBox = document.getElementById("putawayNoticeBox");
+    noticeBox.className = isHaz ? "putaway-notice hazard" : "putaway-notice";
+
+    const ghsHtml = formatGhsBadgeHtml(batch.ghs_signal, batch.h_statements, batch.ghs_words);
+    const sdsHtml = batch.sds_url
+      ? `<div><a href="${escapeHtml(batch.sds_url)}" target="_blank" rel="noopener" style="color:var(--gold);font-weight:600;font-size:0.85rem">↗ Open Safety Data Sheet (SDS)</a></div>`
+      : "";
+    const storageDisplay = batch.storage_short || batch.storage_full_path || "assigned location";
+    const vendorUpdatedNote = batch.vendor_item_updated
+      ? `<div style="font-size:0.8rem;color:#86efac">✓ Vendor Item in eLabFTW was also updated with these hazards.</div>`
+      : "";
+
+    noticeBox.innerHTML = `
+      <div style="font-size:0.9rem">Note that this item is: ${ghsHtml}</div>
+      <div style="font-size:0.86rem;color:var(--muted)">Target location: <strong style="color:var(--text)">${escapeHtml(storageDisplay)}</strong></div>
+      ${sdsHtml}
+      ${vendorUpdatedNote}
+    `;
+
+    const chk = document.getElementById("chkPutawayConfirm");
+    chk.checked = false;
+    document.getElementById("putawayCheckLabel").innerHTML =
+      `I have noted the GHS/SDS hazards above and stored this bottle in <strong>${escapeHtml(storageDisplay)}</strong>.`;
+    document.getElementById("putawayErrorBox").hidden = true;
+    document.getElementById("btnConfirmPutaway").disabled = true;
+    document.getElementById("btnConfirmPutaway").textContent = "✓ Confirm Stored in Location";
+    document.getElementById("putawayActionButtons").hidden = false;
+    document.getElementById("putawayCheckRow").hidden = false;
+    document.getElementById("putawayConfirmedWrap").hidden = true;
+
+    const openBtn = document.getElementById("btnDoneOpenElab");
+    openBtn.href = batch.elab_url || "#";
+    openBtn.hidden = !batch.elab_url || batch.elab_url === "#";
+  }
+
+  function applyExtractedDataToForm(data) {
+    LAST_EXTRACT_DATA = data || {};
+    const ext = LAST_EXTRACT_DATA.extracted || LAST_EXTRACT_DATA || {};
+    const prof = LAST_EXTRACT_DATA.profile || {};
+    populateReceiveSelects();
+
+    document.getElementById("recSubstance").value = ext.substance_name || "";
+    const qtyVal = ext.quantity_value ?? ext.quantity ?? "";
+    document.getElementById("recQty").value = qtyVal !== null && qtyVal !== undefined ? String(qtyVal) : "";
+
+    const unitSel = document.getElementById("recUnit");
+    const u = ext.quantity_unit || ext.unit || "g";
+    if ([...unitSel.options].some((o) => o.value === u)) {
+      unitSel.value = u;
+    } else if (u) {
+      const opt = document.createElement("option");
+      opt.value = u;
+      opt.textContent = u;
+      unitSel.appendChild(opt);
+      unitSel.value = u;
+    }
+
+    document.getElementById("recLot").value = ext.lot_number || "";
+    document.getElementById("recExpiry").value = ext.expiry || ext.expiry_date || "";
+    document.getElementById("recState").value = ext.container_state || "Unopened stock";
+
+    if (ext.matched_vendor_item_id) {
+      document.getElementById("recVendorItem").value = String(ext.matched_vendor_item_id);
+    }
+    if (LAST_EXTRACT_DATA.suggested_storage_id) {
+      document.getElementById("recStorage").value = String(LAST_EXTRACT_DATA.suggested_storage_id);
+    }
+
+    const defaultSource = LAST_EXTRACT_DATA.default_hazard_source || (ext.matched_vendor_item_id ? "vendor" : "bottle");
+    RECEIVE_HAZARD_SOURCE = defaultSource;
+    renderDiscrepancyChooser(LAST_EXTRACT_DATA.discrepancy || null, defaultSource);
+
+    const coshhBadge = document.getElementById("recCoshhBadge");
+    const coshhLabel =
+      prof.class_label ||
+      LAST_EXTRACT_DATA.suggested_coshh_class ||
+      (ext.ghs_signal && ext.ghs_signal !== "None" ? ext.ghs_signal : "");
+    if (coshhLabel) {
+      coshhBadge.textContent = coshhLabel;
+      coshhBadge.hidden = false;
+    } else {
+      coshhBadge.hidden = true;
+    }
+
+    const tagSuggestion =
+      LAST_EXTRACT_DATA.suggested_apriltag_id ??
+      (BOOT && BOOT.next_apriltag_id !== undefined ? BOOT.next_apriltag_id : null);
+    document.getElementById("recAprilTag").value =
+      tagSuggestion !== undefined && tagSuggestion !== null ? String(tagSuggestion) : "";
+
+    const notesParts = [];
+    if (ext.supplier) notesParts.push(`Supplier: ${ext.supplier}`);
+    if (ext.catalog_number) notesParts.push(`Cat #: ${ext.catalog_number}`);
+    if (ext.notes) notesParts.push(ext.notes);
+    document.getElementById("recNotes").value = notesParts.join(" · ");
+  }
+
+  function showReceiveStep2(data) {
+    applyExtractedDataToForm(data);
+    document.getElementById("receiveStep2").hidden = false;
+    document.getElementById("receiveStep3").hidden = true;
+    document.getElementById("receiveStep4").hidden = true;
+    document.getElementById("receiveSubmitError").hidden = true;
+  }
+
+  function resetReceiveFlow() {
+    RECEIVE_IMAGE_DATA_URL = null;
+    LAST_EXTRACT_DATA = null;
+    LAST_CREATED_BATCH = null;
+    RECEIVE_HAZARD_SOURCE = "vendor";
+    document.getElementById("receiveCameraInput").value = "";
+    document.getElementById("receiveGalleryInput").value = "";
+    document.getElementById("receivePreviewImg").hidden = true;
+    document.getElementById("receivePreviewImg").src = "";
+    document.getElementById("captureBox").hidden = false;
+    document.getElementById("extractStatus").hidden = true;
+    document.getElementById("extractErrorBox").hidden = true;
+    document.getElementById("receiveStep1").hidden = false;
+    document.getElementById("receiveStep2").hidden = true;
+    document.getElementById("receiveStep3").hidden = true;
+    document.getElementById("receiveStep4").hidden = true;
+    document.getElementById("receiveSubmitError").hidden = true;
+    document.getElementById("discrepancyWrap").hidden = true;
+    document.getElementById("afterPrintContinueWrap").hidden = true;
+    document.getElementById("recBottleCount").value = "1";
+    document.getElementById("recProcQty").value = "1";
+    document.getElementById("recProcQtyWrap").hidden = true;
+    const recLabels = document.getElementById("receiveLabelsBox");
+    recLabels.innerHTML = "";
+    recLabels.hidden = true;
+    delete recLabels.dataset.mountToken;
+  }
+
+  /* Zebra Label Preview & Print Component */
+  let LABEL_MOUNT_SEQ = 0;
+
+  function clampCopies(v) {
+    const n = parseInt(v, 10);
+    if (!Number.isFinite(n) || n < 1) return 1;
+    return Math.min(10, n);
+  }
+
+  async function mountLabelPrinter(container, itemId, opts = {}) {
+    if (!container || !itemId) return;
+    const token = String(++LABEL_MOUNT_SEQ);
+    container.dataset.mountToken = token;
+    container.hidden = false;
+
+    const headingHtml = opts.heading
+      ? `<div class="label-box-hdr"><h3>${escapeHtml(opts.heading)}</h3></div>`
+      : "";
+
+    container.innerHTML = `
+      ${headingHtml}
+      <div class="extract-status">
+        <div class="spinner"></div>
+        <span>Loading Zebra label previews…</span>
+      </div>
+    `;
+
+    let preview;
+    try {
+      const resp = await fetch(`/api/items/${itemId}/labels/preview`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(opts.includeApriltag === false ? { include_apriltag: false } : {}),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.detail || `Preview failed (${resp.status})`);
+      }
+      preview = data;
+    } catch (e) {
+      if (container.dataset.mountToken !== token) return;
+      container.innerHTML = `
+        ${headingHtml}
+        <div class="label-print-status err">✗ Could not load label previews: ${escapeHtml(e.message)}</div>
+      `;
+      return;
+    }
+
+    if (container.dataset.mountToken !== token) return;
+    if (typeof opts.onLoaded === "function") {
+      opts.onLoaded(preview);
+    }
+
+    const labels = Array.isArray(preview.labels) ? preview.labels : [];
+    const printerConfigured = Boolean(preview.printer_configured);
+    const state = {
+      selected: new Map(),
+      copies: new Map(),
+      printing: false,
+    };
+    labels.forEach((lbl) => {
+      state.selected.set(lbl.kind, true);
+      state.copies.set(lbl.kind, clampCopies(lbl.copies ?? 1));
+    });
+
+    if (labels.length === 0) {
+      container.innerHTML = `
+        ${headingHtml}
+        <div class="label-print-status warn">No printable labels were generated for this item.</div>
+      `;
+      return;
+    }
+
+    const rowsHtml = labels
+      .map((lbl) => {
+        const k = escapeHtml(lbl.kind);
+        const c = state.copies.get(lbl.kind);
+        const previewBlock = lbl.image_data_url
+          ? `<img class="label-preview-img" src="${escapeHtml(lbl.image_data_url)}" alt="${escapeHtml(lbl.title)}">`
+          : `<div class="label-preview-err">${escapeHtml(lbl.preview_error || "Preview unavailable (printer offline or token not configured).")}</div>`;
+        return `
+          <div class="label-row" data-kind="${k}">
+            <div class="label-row-top">
+              <label class="label-check">
+                <input type="checkbox" data-lbl-check="${k}" checked>
+                <span>${escapeHtml(lbl.title)}</span>
+              </label>
+              <div class="label-stepper">
+                <button type="button" data-lbl-dec="${k}" aria-label="Decrease copies">−</button>
+                <input type="number" min="1" max="10" value="${c}" data-lbl-qty="${k}" aria-label="Copies for ${escapeHtml(lbl.title)}">
+                <button type="button" data-lbl-inc="${k}" aria-label="Increase copies">+</button>
+                <span class="x-unit">×</span>
+              </div>
+            </div>
+            ${previewBlock}
+          </div>
+        `;
+      })
+      .join("");
+
+    const unconfiguredNote = !printerConfigured
+      ? `<div class="label-print-status warn">Printer not configured on server — previews shown for reference.</div>`
+      : "";
+
+    container.innerHTML = `
+      ${headingHtml}
+      ${unconfiguredNote}
+      <div class="label-list">${rowsHtml}</div>
+      <button type="button" class="primary" data-lbl-print>🖨 Print Selected Labels (0)</button>
+      <div class="label-print-status" data-lbl-status hidden></div>
+    `;
+
+    const printBtn = container.querySelector("[data-lbl-print]");
+    const statusEl = container.querySelector("[data-lbl-status]");
+
+    function getTotalCount() {
+      let total = 0;
+      labels.forEach((lbl) => {
+        if (state.selected.get(lbl.kind)) {
+          total += state.copies.get(lbl.kind) || 1;
+        }
+      });
+      return total;
+    }
+
+    function updatePrintButton() {
+      const total = getTotalCount();
+      printBtn.textContent = state.printing
+        ? `Printing ${total} label${total === 1 ? "" : "s"}…`
+        : `🖨 Print Selected Labels (${total})`;
+      printBtn.disabled = state.printing || total === 0 || !printerConfigured;
+    }
+
+    labels.forEach((lbl) => {
+      const k = lbl.kind;
+      const chk = container.querySelector(`[data-lbl-check="${CSS.escape(k)}"]`);
+      const qtyInput = container.querySelector(`[data-lbl-qty="${CSS.escape(k)}"]`);
+      const decBtn = container.querySelector(`[data-lbl-dec="${CSS.escape(k)}"]`);
+      const incBtn = container.querySelector(`[data-lbl-inc="${CSS.escape(k)}"]`);
+
+      chk.addEventListener("change", () => {
+        state.selected.set(k, chk.checked);
+        updatePrintButton();
+      });
+
+      const setQty = (val) => {
+        const clamped = clampCopies(val);
+        state.copies.set(k, clamped);
+        qtyInput.value = String(clamped);
+        updatePrintButton();
+      };
+
+      qtyInput.addEventListener("input", () => {
+        if (qtyInput.value === "") return;
+        state.copies.set(k, clampCopies(qtyInput.value));
+        updatePrintButton();
+      });
+      qtyInput.addEventListener("change", () => setQty(qtyInput.value));
+      decBtn.addEventListener("click", () => setQty((state.copies.get(k) || 1) - 1));
+      incBtn.addEventListener("click", () => setQty((state.copies.get(k) || 1) + 1));
+    });
+
+    printBtn.addEventListener("click", async () => {
+      const kinds = [];
+      const copies = {};
+      labels.forEach((lbl) => {
+        if (state.selected.get(lbl.kind)) {
+          kinds.push(lbl.kind);
+          copies[lbl.kind] = state.copies.get(lbl.kind) || 1;
+        }
+      });
+      if (kinds.length === 0 || !printerConfigured) return;
+
+      state.printing = true;
+      statusEl.hidden = true;
+      updatePrintButton();
+
+      try {
+        const resp = await fetch(`/api/items/${itemId}/labels/print`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kinds, copies }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || `Print failed (${resp.status})`);
+        }
+        const n = data.total_labels ?? getTotalCount();
+        statusEl.className = "label-print-status ok";
+        statusEl.textContent = `✓ Printed ${n} ${n === 1 ? "label" : "labels"} to Zebra GX430t`;
+        statusEl.hidden = false;
+        if (typeof opts.onPrinted === "function") {
+          opts.onPrinted(data);
+        }
+      } catch (e) {
+        statusEl.className = "label-print-status err";
+        statusEl.textContent = `✗ ${e.message}`;
+        statusEl.hidden = false;
+      } finally {
+        state.printing = false;
+        updatePrintButton();
+      }
+    });
+
+    updatePrintButton();
+  }
+
+  function openLabelModal(itemId) {
+    if (!itemId) return;
+    const modal = document.getElementById("labelModal");
+    const titleEl = document.getElementById("labelModalTitle");
+    const subEl = document.getElementById("labelModalSub");
+    const bodyEl = document.getElementById("labelModalBody");
+
+    const knownItem = BOOT && Array.isArray(BOOT.items)
+      ? BOOT.items.find((it) => Number(it.item_id) === Number(itemId))
+      : null;
+
+    titleEl.textContent = knownItem
+      ? `${knownItem.code} — ${knownItem.substance_name}`
+      : `Item #${itemId}`;
+    subEl.textContent = "32 × 12 mm Zebra GX430t";
+    modal.hidden = false;
+
+    mountLabelPrinter(bodyEl, itemId, {
+      onLoaded: (preview) => {
+        if (preview.title) {
+          titleEl.textContent = preview.title;
+        }
+        if (preview.printer_url) {
+          subEl.textContent = `32 × 12 mm Zebra · ${preview.printer_url}`;
+        }
+      },
+    });
+  }
+
+  function closeLabelModal() {
+    const modal = document.getElementById("labelModal");
+    const bodyEl = document.getElementById("labelModalBody");
+    modal.hidden = true;
+    bodyEl.innerHTML = "";
+    delete bodyEl.dataset.mountToken;
+  }
+
+  async function handleReceivePhoto(file) {
+    if (!file) return;
+    const preview = document.getElementById("receivePreviewImg");
+    const statusBox = document.getElementById("extractStatus");
+    const errBox = document.getElementById("extractErrorBox");
+    errBox.hidden = true;
+
+    try {
+      RECEIVE_IMAGE_DATA_URL = await resizeImageToJpegDataUrl(file, 1280, 0.82);
+      preview.src = RECEIVE_IMAGE_DATA_URL;
+      preview.hidden = false;
+      document.getElementById("captureBox").hidden = true;
+      statusBox.hidden = false;
+      document.getElementById("extractSpinner").hidden = false;
+      document.getElementById("extractStatusText").textContent = "Reading label with Gemini…";
+
+      const resp = await fetch("/api/receive/extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image_data_url: RECEIVE_IMAGE_DATA_URL }),
+      });
+      const rawText = await resp.text();
+      let data = {};
+      try { data = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+      if (!resp.ok) {
+        throw new Error(data.detail || `Extraction failed (HTTP ${resp.status})`);
+      }
+      statusBox.hidden = true;
+      showReceiveStep2(data);
+    } catch (e) {
+      statusBox.hidden = true;
+      errBox.textContent = `Could not extract label automatically (${e.message}). You can still fill the form manually below.`;
+      errBox.hidden = false;
+      showReceiveStep2({});
+    }
+  }
+
+  /* Parallel Startup: Camera + Tag Codes + Bootstrap */
+  async function loadTagCodes() {
+    try {
+      const resp = await fetch("/api/tag-codes");
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const codes = Array.isArray(data) ? data : data.codes_36bit;
+      if (Array.isArray(codes) && !DETECTOR) {
+        DETECTOR = new AprilTagEngine.Tag36h11Detector(codes);
+      }
+    } catch (e) {
+      // Fall back to /api/bootstrap codes_36bit
+    }
+  }
+
+  async function loadBootstrap(refresh = false) {
+    const syncPill = document.getElementById("syncPill");
+    const refreshBtn = document.getElementById("btnRefreshElab");
+    syncPill.hidden = false;
+    syncPill.textContent = "Syncing ELN…";
+    refreshBtn.classList.add("spinning");
+    try {
+      const resp = await fetch(refresh ? "/api/bootstrap?refresh=1" : "/api/bootstrap");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      BOOT = await resp.json();
+      if (BOOT.app_title) {
+        document.title = BOOT.app_title;
+        const bt = document.getElementById("brandText");
+        if (bt) bt.textContent = BOOT.app_title;
+      }
+      if (BOOT.has_custom_logo) {
+        const bs = document.getElementById("brandSlot");
+        if (bs) bs.innerHTML = `<img src="/logo.svg" alt="${escapeHtml(BOOT.app_title || "nventory")}">`;
+      }
+      if (!DETECTOR && BOOT.codes_36bit) {
+        DETECTOR = new AprilTagEngine.Tag36h11Detector(BOOT.codes_36bit);
+      }
+      syncPill.hidden = true;
+      populateReceiveSelects();
+      populateAuditLocations();
+      renderAuditChecklist();
+      renderList();
+      LAST_EVAL_KEY = "";
+    } catch (e) {
+      syncPill.textContent = "ELN offline";
+    } finally {
+      refreshBtn.classList.remove("spinning");
+    }
+  }
+
+  /* Event Bindings */
+  document.getElementById("tabScan").onclick = () => switchTab("scan");
+  document.getElementById("tabMedia").onclick = () => switchTab("media");
+  document.getElementById("tabReceive").onclick = () => switchTab("receive");
+  document.getElementById("tabAudit").onclick = () => switchTab("audit");
+  document.getElementById("tabList").onclick = () => switchTab("list");
+
+  /* =========================================================================
+   * Media Prep Tab Logic
+   * ======================================================================= */
+  let MEDIA_CATALOG = null;
+  let MEDIA_DETAIL = null;
+  let MEDIA_ING_STATE = [];
+  let MEDIA_STEP_STATE = [];
+  let MEDIA_SELECTED_VESSEL_ID = null;
+  let MEDIA_PHOTO_DATA_URL = "";
+  let MEDIA_CAM_MODE = null; // null | "ingredient" | "vessel"
+  let MEDIA_TARGET_ING_IDX = null; // integer index or null (any ingredient)
+  let MEDIA_LAST_SCAN_MS = 0;
+  let MEDIA_PARENT_STACK = []; // [{ id, title, volume_ml }]
+
+  function renderMediaParentBanner() {
+    const banner = document.getElementById("mediaParentBanner");
+    const doneBackBtn = document.getElementById("btnMediaDoneBackParent");
+    if (!MEDIA_PARENT_STACK.length) {
+      banner.hidden = true;
+      doneBackBtn.hidden = true;
+      return;
+    }
+    const parent = MEDIA_PARENT_STACK[MEDIA_PARENT_STACK.length - 1];
+    document.getElementById("mediaParentText").textContent = `Making sub-stock for ${parent.title} (${parent.volume_ml} mL)`;
+    banner.hidden = false;
+    doneBackBtn.textContent = `← Return to ${parent.title} (${parent.volume_ml} mL)`;
+    doneBackBtn.hidden = false;
+  }
+
+  async function returnToParentRecipe() {
+    if (!MEDIA_PARENT_STACK.length) return;
+    const parent = MEDIA_PARENT_STACK.pop();
+    renderMediaParentBanner();
+    await loadMediaRecipes(true);
+    document.getElementById("mediaRecipeSelect").value = String(parent.id);
+    await selectMediaRecipe(parent.id, parent.volume_ml);
+  }
+
+  function mediaDefaultExpiryIso(days = 30) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function mediaFormatAmt(val) {
+    if (!Number.isFinite(val)) return "";
+    if (Math.abs(val) >= 100) return String(Math.round(val * 10) / 10);
+    if (Math.abs(val) >= 1) return String(Math.round(val * 100) / 100);
+    return String(Math.round(val * 10000) / 10000);
+  }
+
+  async function loadMediaRecipes(force = false) {
+    try {
+      const resp = await fetch(`/api/media/recipes${force ? "?refresh=1" : ""}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      MEDIA_CATALOG = await resp.json();
+      populateMediaSelects();
+    } catch (e) {
+      console.error("Failed loading media recipes:", e);
+    }
+  }
+
+  function populateMediaSelects() {
+    if (!MEDIA_CATALOG) return;
+    const sel = document.getElementById("mediaRecipeSelect");
+    const q = (document.getElementById("mediaRecipeSearch").value || "").trim().toLowerCase();
+    const cur = sel.value;
+    const allSols = MEDIA_CATALOG.solutions || [];
+    const filtered = q
+      ? allSols.filter((s) =>
+          (s.title || "").toLowerCase().includes(q) ||
+          (s.sterilisation_method || "").toLowerCase().includes(q) ||
+          (s.storage_temp || "").toLowerCase().includes(q)
+        )
+      : allSols;
+
+    sel.innerHTML =
+      `<option value="">${q ? `Matching recipes (${filtered.length})…` : "Select a media or solution recipe…"}</option>` +
+      filtered
+        .map((s) => {
+          const temp = s.storage_temp ? ` · ${s.storage_temp}` : "";
+          const ster = s.sterilisation_method ? ` · ${s.sterilisation_method}` : "";
+          return `<option value="${s.id}">${escapeHtml(s.title)}${escapeHtml(temp)}${escapeHtml(ster)}</option>`;
+        })
+        .join("");
+    if (cur && filtered.some((s) => String(s.id) === String(cur))) {
+      sel.value = cur;
+    }
+
+    const resWrap = document.getElementById("mediaSearchResults");
+    if (q) {
+      resWrap.hidden = false;
+      resWrap.innerHTML = filtered.length
+        ? filtered
+            .slice(0, 8)
+            .map((s) => `<button type="button" class="compact" data-media-pick-sol="${s.id}">${escapeHtml(s.title)}</button>`)
+            .join("")
+        : `<span style="color:var(--muted);font-size:0.8rem">No recipes matching “${escapeHtml(q)}”.</span>`;
+      resWrap.querySelectorAll("[data-media-pick-sol]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sid = Number(btn.dataset.mediaPickSol);
+          document.getElementById("mediaRecipeSearch").value = "";
+          populateMediaSelects();
+          document.getElementById("mediaRecipeSelect").value = String(sid);
+          selectMediaRecipe(sid);
+        });
+      });
+    } else {
+      resWrap.hidden = true;
+      resWrap.innerHTML = "";
+    }
+
+    populateMediaVesselSelect();
+    populateMediaStorageSelect();
+    if (MEDIA_CATALOG.next_vessel_tag_id != null) {
+      const tagInp = document.getElementById("regVesTag");
+      if (!tagInp.value) tagInp.value = String(MEDIA_CATALOG.next_vessel_tag_id);
+    }
+  }
+
+  function populateMediaVesselSelect() {
+    if (!MEDIA_CATALOG) return;
+    const vsel = document.getElementById("mediaVesselSelect");
+    const cur = MEDIA_SELECTED_VESSEL_ID ? String(MEDIA_SELECTED_VESSEL_ID) : vsel.value;
+    const vessels = MEDIA_CATALOG.vessels || [];
+    vsel.innerHTML =
+      `<option value="">No reusable vessel selected (or scan bottle #100–#299)…</option>` +
+      vessels
+        .map((v) => {
+          const tagStr = v.tag_id != null ? `#${String(v.tag_id).padStart(3, "0")} · ` : "";
+          const stateTag = v.active_batch_id ? ` [IN USE: ${v.active_batch_code}]` : ` [${v.vessel_state}]`;
+          return `<option value="${v.item_id}">${escapeHtml(tagStr + v.title + stateTag)}</option>`;
+        })
+        .join("");
+    if (cur) vsel.value = cur;
+    renderMediaVesselCard();
+  }
+
+  function populateMediaStorageSelect() {
+    const locations = (MEDIA_CATALOG && MEDIA_CATALOG.locations) || (BOOT && BOOT.locations) || [];
+    const ssel = document.getElementById("mediaStorageSelect");
+    const sol = MEDIA_DETAIL && MEDIA_DETAIL.solution;
+    const allowedSet = new Set((sol && sol.allowed_storage_ids) || []);
+    const defId = sol && sol.default_storage_id;
+    const cur = ssel.value;
+    ssel.innerHTML = locations
+      .map((loc) => {
+        const ok = allowedSet.size === 0 || allowedSet.has(loc.storage_id);
+        const prefix = ok ? "✓ " : "⚠ ";
+        return `<option value="${loc.storage_id}">${escapeHtml(prefix + loc.short_path + " (" + loc.temperature + ")")}</option>`;
+      })
+      .join("");
+    if (defId != null) {
+      ssel.value = String(defId);
+    } else if (cur) {
+      ssel.value = cur;
+    }
+  }
+
+  async function selectMediaRecipe(solutionId, volumeMl = null) {
+    if (!solutionId) {
+      MEDIA_DETAIL = null;
+      document.getElementById("mediaVolRow").hidden = true;
+      document.getElementById("mediaWorkspace").hidden = true;
+      return;
+    }
+    const qs = volumeMl != null && volumeMl > 0 ? `?volume_ml=${encodeURIComponent(volumeMl)}` : "";
+    const resp = await fetch(`/api/media/recipes/${solutionId}${qs}`);
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      showMediaErr(err.detail || `Failed loading recipe (${resp.status})`);
+      return;
+    }
+    const data = await resp.json();
+    MEDIA_DETAIL = data;
+    document.getElementById("mediaVolRow").hidden = false;
+    document.getElementById("mediaWorkspace").hidden = false;
+    document.getElementById("mediaDoneCard").hidden = true;
+    hideMediaErr();
+
+    document.getElementById("mediaVolumeInput").value = String(data.target_volume_ml);
+    const sol = data.solution;
+    const badges = [];
+    if (sol.storage_temp) badges.push(`<span class="chip">${escapeHtml("Store: " + sol.storage_temp)}</span>`);
+    if (sol.sterilisation_method) badges.push(`<span class="chip">${escapeHtml(sol.sterilisation_method)}</span>`);
+    if (sol.ghs_signal && sol.ghs_signal !== "None") {
+      badges.push(`<span class="chip" style="border-color:#ef4444;color:#fca5a5">${escapeHtml(sol.ghs_signal + (sol.h_statements?.length ? " · " + sol.h_statements.join(", ") : ""))}</span>`);
+    }
+    document.getElementById("mediaMetaBadges").innerHTML = badges.join("");
+
+    MEDIA_ING_STATE = (data.ingredients || []).map((ing) => {
+      const firstBottle = ing.stock_bottles && ing.stock_bottles.length ? ing.stock_bottles[0] : null;
+      return {
+        ...ing,
+        added: false,
+        actual_amount: "",
+        used_batch_id: firstBottle ? firstBottle.item_id : null,
+        used_batch_code: firstBottle ? firstBottle.code : "",
+      };
+    });
+
+    const tmpl = data.prep_template;
+    MEDIA_STEP_STATE = tmpl && Array.isArray(tmpl.steps)
+      ? tmpl.steps.map((st) => ({ ...st, done: false }))
+      : [];
+
+    updateMediaAutoExpiry();
+    populateMediaStorageSelect();
+    renderMediaIngredients();
+    renderMediaSteps();
+  }
+
+  function updateMediaAutoExpiry() {
+    const expInp = document.getElementById("mediaExpiryInput");
+    const hint = document.getElementById("mediaExpiryHint");
+    if (!MEDIA_DETAIL || !MEDIA_DETAIL.solution) {
+      hint.textContent = "";
+      return;
+    }
+    const sol = MEDIA_DETAIL.solution;
+    const shelfDays = sol.shelf_life_days != null ? Number(sol.shelf_life_days) : null;
+    const baseExp = shelfDays != null ? mediaDefaultExpiryIso(shelfDays) : mediaDefaultExpiryIso(30);
+    let bestExp = baseExp;
+    let cappedBy = null;
+    MEDIA_ING_STATE.forEach((ing) => {
+      if (!ing.used_batch_id) return;
+      const b = (ing.stock_bottles || []).find((x) => x.item_id === ing.used_batch_id);
+      if (b && b.expiry && /^\d{4}-\d{2}-\d{2}$/.test(b.expiry) && b.expiry < bestExp) {
+        bestExp = b.expiry;
+        cappedBy = `${b.code} (${b.expiry})`;
+      }
+    });
+    expInp.value = bestExp;
+    if (cappedBy) {
+      hint.textContent = `Capped by ingredient lot ${cappedBy}`;
+    } else if (shelfDays != null) {
+      hint.textContent = `Auto: +${shelfDays} d${sol.shelf_life_source ? " — " + sol.shelf_life_source : ""}`;
+    } else {
+      hint.textContent = `Default: +30 days (no shelf_life_days set in eLabFTW yet)`;
+    }
+  }
+
+  async function orderMissingVendorItem(vendorItemId, componentName, btnEl) {
+    if (!vendorItemId) return;
+    const origText = btnEl ? btnEl.textContent : "";
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = "Ordering…";
+    }
+    try {
+      const solTitle = MEDIA_DETAIL?.solution?.title || "media prep";
+      const resp = await fetch("/api/procurement/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vendor_item_id: Number(vendorItemId),
+          qty_ordered: 1,
+          notes: `Needed for ${solTitle} (${componentName})`,
+        }),
+      });
+      const d = await resp.json();
+      if (!resp.ok) throw new Error(d.detail || `HTTP ${resp.status}`);
+      if (MEDIA_DETAIL?.solution?.id) {
+        await selectMediaRecipe(MEDIA_DETAIL.solution.id, MEDIA_DETAIL.target_volume_ml);
+      }
+    } catch (e) {
+      showMediaErr(`Order request failed: ${e.message}`);
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = origText;
+      }
+    }
+  }
+
+  function rescaleMediaIngredients(newVolMl) {
+    if (!MEDIA_DETAIL || !Number.isFinite(newVolMl) || newVolMl <= 0) return;
+    MEDIA_DETAIL.target_volume_ml = newVolMl;
+    const sf = newVolMl / 1000.0;
+    MEDIA_ING_STATE.forEach((ing) => {
+      ing.target_amount = Math.round(Number(ing.per_l || 0) * sf * 10000) / 10000;
+    });
+    renderMediaIngredients();
+  }
+
+  function renderMediaIngredients() {
+    const list = document.getElementById("mediaIngredientsList");
+    const addedCount = MEDIA_ING_STATE.filter((i) => i.added).length;
+    document.getElementById("mediaIngProgress").textContent = `${addedCount} / ${MEDIA_ING_STATE.length} added`;
+
+    const missBanner = document.getElementById("mediaMissingBanner");
+    const missingTrans = (MEDIA_DETAIL && MEDIA_DETAIL.missing_transitive_ingredients) || [];
+    if (missingTrans.length) {
+      const itemsHtml = missingTrans
+        .map((m) => {
+          const via = m.parent_solution && MEDIA_DETAIL && m.parent_solution !== MEDIA_DETAIL.solution.title
+            ? ` (for ${escapeHtml(m.parent_solution)})`
+            : "";
+          const pr = m.open_pr;
+          const prBadge = pr
+            ? ` <span style="color:#93c5fd">[🚚 ${escapeHtml(pr.state_human)} PR#${pr.id}${pr.ordered_date ? " · " + escapeHtml(pr.ordered_date) : ""}]</span>`
+            : (m.source_item_id
+              ? ` <button type="button" class="compact" style="padding:2px 8px;font-size:0.74rem" data-media-order-vid="${m.source_item_id}" data-media-order-name="${escapeHtml(m.component)}">🛒 Order Now</button>`
+              : "");
+          return `<strong>${escapeHtml(m.component)}</strong>${via}${prBadge}`;
+        })
+        .join(" · ");
+      missBanner.innerHTML = `⚠ <strong>Missing raw stock:</strong> ${itemsHtml}`;
+      missBanner.hidden = false;
+      missBanner.querySelectorAll("[data-media-order-vid]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          orderMissingVendorItem(btn.dataset.mediaOrderVid, btn.dataset.mediaOrderName, btn);
+        });
+      });
+    } else {
+      missBanner.hidden = true;
+    }
+
+    if (!MEDIA_ING_STATE.length) {
+      list.innerHTML = `<div style="color:var(--muted);font-size:0.84rem">No recipe.xlsx ingredients found on this solution.</div>`;
+      return;
+    }
+
+    list.innerHTML = MEDIA_ING_STATE.map((ing, idx) => {
+      const isTargeting = MEDIA_CAM_MODE === "ingredient" && MEDIA_TARGET_ING_IDX === idx;
+      const bottles = ing.stock_bottles || [];
+      const firstTag = bottles.find((b) => b.tag_id != null);
+      const missingSub = Array.isArray(ing.missing_sub_ingredients) ? ing.missing_sub_ingredients : [];
+      let stockHtml = "";
+      if (bottles.length) {
+        const b = bottles.find((x) => x.item_id === ing.used_batch_id) || bottles[0];
+        const tagBadge = b.tag_id != null ? `<span class="mono" style="color:var(--gold)">#${String(b.tag_id).padStart(3, "0")}</span> · ` : "";
+        const stateBadge = b.is_opened
+          ? `<span style="color:#86efac">Opened</span>`
+          : (b.container_state ? escapeHtml(b.container_state) : "");
+        const expBadge = b.expiry ? ` · exp ${escapeHtml(b.expiry)}` : "";
+        stockHtml = `<div style="font-size:0.78rem;color:var(--muted)">${tagBadge}<strong>${escapeHtml(b.code)}</strong>${stateBadge ? " · " + stateBadge : ""} · ${escapeHtml(b.storage_short || "In stock")}${expBadge}${b.lot_number ? " · Lot " + escapeHtml(b.lot_number) : ""}</div>`;
+      } else if (ing.source_kind === "solution") {
+        if (missingSub.length) {
+          const names = missingSub
+            .map((m) => {
+              const prTag = m.open_pr ? ` (ordered ${escapeHtml(m.open_pr.ordered_date || "PR#" + m.open_pr.id)})` : "";
+              return `${escapeHtml(m.component)}${prTag}`;
+            })
+            .join(", ");
+          stockHtml = `<div style="font-size:0.78rem;color:#fca5a5">✗ Not made yet — missing raw stock: <strong>${names}</strong></div>`;
+        } else if (ing.can_make_from_stock === true) {
+          stockHtml = `<div style="font-size:0.78rem;color:var(--warn, #f59e0b)">⚠ Not made yet (all raw ingredients in stock — click Make below)</div>`;
+        } else {
+          stockHtml = `<div style="font-size:0.78rem;color:var(--warn, #f59e0b)">⚠ Not made yet — click Make below</div>`;
+        }
+      } else {
+        if (ing.open_pr) {
+          const pr = ing.open_pr;
+          stockHtml = `<div style="font-size:0.78rem;color:#93c5fd">🚚 No active batch — <strong>${escapeHtml(pr.state_human)}</strong> (PR#${pr.id}${pr.ordered_date ? " · ordered " + escapeHtml(pr.ordered_date) : ""})</div>`;
+        } else {
+          stockHtml = `<div style="font-size:0.78rem;color:#fca5a5">✗ No active batch in stock</div>`;
+        }
+      }
+
+      const orderBtnHtml =
+        !bottles.length && ing.source_kind === "vendor_item" && ing.source_item_id && !ing.open_pr
+          ? `<button type="button" class="compact primary" data-media-order-vid="${ing.source_item_id}" data-media-order-name="${escapeHtml(ing.component)}">🛒 Order Now</button>`
+          : "";
+
+      const lotSelectHtml = bottles.length > 1
+        ? `<select data-media-lot="${idx}" style="font-size:0.78rem;padding:4px 8px;width:auto">
+            ${bottles.map((b) => {
+              const stLabel = b.is_opened ? "Opened" : (b.container_state || "");
+              const expLabel = b.expiry ? ` · exp ${b.expiry}` : "";
+              return `<option value="${b.item_id}" ${b.item_id === ing.used_batch_id ? "selected" : ""}>${escapeHtml((b.tag_id != null ? "#" + String(b.tag_id).padStart(3, "0") + " " : "") + b.code + (stLabel ? " (" + stLabel + ")" : "") + expLabel)}</option>`;
+            }).join("")}
+          </select>`
+        : "";
+
+      const findBtnHtml = firstTag
+        ? `<button type="button" class="compact ${isTargeting ? "primary" : ""}" data-media-find="${idx}">${isTargeting ? "🎯 Scanning…" : "🔍 Find #" + String(firstTag.tag_id).padStart(3, "0")}</button>`
+        : "";
+
+      const makeSubBtnHtml =
+        ing.source_kind === "solution" && ing.source_item_id
+          ? `<button type="button" class="compact ${bottles.length ? "" : "primary"}" data-media-make-sub="${idx}">${bottles.length ? "🧪 Make fresh" : "🧪 Make " + escapeHtml(ing.component) + " →"}</button>`
+          : "";
+
+      const isLiquid = /^(m?l|µl|ul)$/i.test((ing.unit || "").trim());
+      const actualPlaceholder = `${isLiquid ? "Measured" : "Weighed"} (${ing.unit || ""}) — opt.`;
+
+      return `
+        <div class="media-ing-row ${ing.added ? "added" : ""} ${isTargeting ? "targeting" : ""}">
+          <div class="media-ing-top">
+            <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;flex:1">
+              <input type="checkbox" data-media-check="${idx}" ${ing.added ? "checked" : ""} style="margin-top:3px">
+              <div>
+                <div style="font-weight:600;font-size:0.9rem">${escapeHtml(ing.component)}</div>
+                ${stockHtml}
+                ${ing.notes ? `<div style="font-size:0.75rem;color:var(--muted)">${escapeHtml(ing.notes)}</div>` : ""}
+              </div>
+            </label>
+            <div class="mono" style="font-weight:700;font-size:0.98rem;white-space:nowrap;color:${ing.added ? "#86efac" : "var(--gold)"}">
+              ${escapeHtml(mediaFormatAmt(ing.target_amount))} ${escapeHtml(ing.unit)}
+            </div>
+          </div>
+          <div class="media-ing-controls">
+            ${findBtnHtml}
+            ${makeSubBtnHtml}
+            ${orderBtnHtml}
+            ${lotSelectHtml}
+            <input type="number" step="any" data-media-actual="${idx}" value="${escapeHtml(ing.actual_amount)}" placeholder="${escapeHtml(actualPlaceholder)}" title="Optional: record actual balance/pipette reading" style="width:155px;font-size:0.8rem;padding:5px 8px">
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    list.querySelectorAll("[data-media-check]").forEach((el) => {
+      el.addEventListener("change", () => {
+        const idx = Number(el.dataset.mediaCheck);
+        MEDIA_ING_STATE[idx].added = el.checked;
+        renderMediaIngredients();
+      });
+    });
+    list.querySelectorAll("[data-media-actual]").forEach((el) => {
+      el.addEventListener("input", () => {
+        const idx = Number(el.dataset.mediaActual);
+        MEDIA_ING_STATE[idx].actual_amount = el.value;
+      });
+    });
+    list.querySelectorAll("[data-media-lot]").forEach((el) => {
+      el.addEventListener("change", () => {
+        const idx = Number(el.dataset.mediaLot);
+        const bid = Number(el.value);
+        const b = (MEDIA_ING_STATE[idx].stock_bottles || []).find((x) => x.item_id === bid);
+        MEDIA_ING_STATE[idx].used_batch_id = bid;
+        MEDIA_ING_STATE[idx].used_batch_code = b ? b.code : "";
+        updateMediaAutoExpiry();
+        renderMediaIngredients();
+      });
+    });
+    list.querySelectorAll("[data-media-order-vid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        orderMissingVendorItem(btn.dataset.mediaOrderVid, btn.dataset.mediaOrderName, btn);
+      });
+    });
+    list.querySelectorAll("[data-media-find]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const idx = Number(el.dataset.mediaFind);
+        openMediaCamera("ingredient", idx);
+      });
+    });
+    list.querySelectorAll("[data-media-make-sub]").forEach((el) => {
+      el.addEventListener("click", async () => {
+        const idx = Number(el.dataset.mediaMakeSub);
+        const ing = MEDIA_ING_STATE[idx];
+        if (!ing || !ing.source_item_id || !MEDIA_DETAIL) return;
+        MEDIA_PARENT_STACK.push({
+          id: MEDIA_DETAIL.solution.id,
+          title: MEDIA_DETAIL.solution.title,
+          volume_ml: MEDIA_DETAIL.target_volume_ml,
+        });
+        renderMediaParentBanner();
+        const neededVol = /^(ml)$/i.test((ing.unit || "").trim()) && ing.target_amount > 0 ? Math.ceil(ing.target_amount) : null;
+        document.getElementById("mediaRecipeSelect").value = String(ing.source_item_id);
+        await selectMediaRecipe(ing.source_item_id, neededVol);
+      });
+    });
+  }
+
+  function renderMediaSteps() {
+    const wrap = document.getElementById("mediaStepsWrap");
+    const list = document.getElementById("mediaStepsList");
+    const tmpl = MEDIA_DETAIL && MEDIA_DETAIL.prep_template;
+    if (!tmpl || !MEDIA_STEP_STATE.length) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    document.getElementById("mediaTemplateTag").textContent = `T#${tmpl.id}`;
+    const banner = document.getElementById("mediaCoshhBanner");
+    const controls = Array.isArray(tmpl.containment_controls) ? tmpl.containment_controls : [];
+    if (controls.length) {
+      banner.textContent = `Controls: ${controls.join(" · ")}`;
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
+    list.innerHTML = MEDIA_STEP_STATE.map((st, idx) => `
+      <label class="media-step-row ${st.done ? "done" : ""}" style="cursor:pointer">
+        <input type="checkbox" data-media-step="${idx}" ${st.done ? "checked" : ""} style="margin-top:3px">
+        <span><strong>Step ${st.ordering}.</strong> ${escapeHtml(st.body)}</span>
+      </label>
+    `).join("");
+    list.querySelectorAll("[data-media-step]").forEach((el) => {
+      el.addEventListener("change", () => {
+        MEDIA_STEP_STATE[Number(el.dataset.mediaStep)].done = el.checked;
+        renderMediaSteps();
+      });
+    });
+  }
+
+  function renderMediaVesselCard() {
+    const card = document.getElementById("mediaVesselStatusCard");
+    if (!MEDIA_SELECTED_VESSEL_ID || !MEDIA_CATALOG) {
+      card.hidden = true;
+      return;
+    }
+    const v = (MEDIA_CATALOG.vessels || []).find((x) => Number(x.item_id) === Number(MEDIA_SELECTED_VESSEL_ID));
+    if (!v) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    const tagStr = v.tag_id != null ? `#${String(v.tag_id).padStart(3, "0")}` : "No tag";
+    if (v.active_batch_id) {
+      card.className = "media-vessel-card busy";
+      card.innerHTML = `
+        <div><strong>⚠ ${escapeHtml(v.code)} (${tagStr})</strong> currently holds active batch <strong>${escapeHtml(v.active_batch_code)}</strong> (${escapeHtml(v.active_batch_title || "")}).</div>
+        <button type="button" class="primary compact" id="btnRetireVesselBatch">Retire Old Batch &amp; Reuse Bottle</button>
+      `;
+      document.getElementById("btnRetireVesselBatch").onclick = async () => {
+        const resp = await fetch(`/api/media/vessels/${v.item_id}/retire-batch`, { method: "POST" });
+        const d = await resp.json();
+        if (!resp.ok) {
+          showMediaErr(d.detail || "Failed to retire old batch.");
+          return;
+        }
+        await loadMediaRecipes(true);
+        renderMediaVesselCard();
+      };
+    } else {
+      card.className = "media-vessel-card ready";
+      const capNote = v.nominal_capacity ? ` · ${v.nominal_capacity}` : "";
+      const tareNote = v.tare_weight_g ? ` · Tare ${v.tare_weight_g} g` : "";
+      card.innerHTML = `
+        <div style="color:#86efac;font-weight:600">✓ Bottle ready: ${escapeHtml(v.code)} (AprilTag ${tagStr})${escapeHtml(capNote + tareNote)}</div>
+        <div style="font-size:0.78rem;color:var(--muted)">The permanent AprilTag ${tagStr} stays on this bottle. Finishing will print only the changeable media QR + CLP label.</div>
+      `;
+    }
+  }
+
+  function openMediaCamera(mode, ingIdx = null) {
+    MEDIA_CAM_MODE = mode;
+    MEDIA_TARGET_ING_IDX = ingIdx;
+    document.getElementById("mediaCamPanel").hidden = false;
+    const stEl = document.getElementById("mediaCamStatus");
+    if (mode === "vessel") {
+      stEl.textContent = "📷 Scan the destination bottle's AprilTag (#100–#299)…";
+    } else if (ingIdx != null && MEDIA_ING_STATE[ingIdx]) {
+      const ing = MEDIA_ING_STATE[ingIdx];
+      const tags = (ing.stock_bottles || []).filter((b) => b.tag_id != null).map((b) => `#${String(b.tag_id).padStart(3, "0")}`);
+      stEl.textContent = `🎯 Looking for ${ing.component} (${tags.join(" or ") || "any bottle"})…`;
+    } else {
+      stEl.textContent = "📷 Point camera at any ingredient bottle AprilTag to check it off…";
+    }
+    if (!CAM_STREAM && !STILL_IMAGE) {
+      startMobileCamera();
+    }
+    renderMediaIngredients();
+  }
+
+  function closeMediaCamera() {
+    MEDIA_CAM_MODE = null;
+    MEDIA_TARGET_ING_IDX = null;
+    document.getElementById("mediaCamPanel").hidden = true;
+    stopMobileCamera();
+    renderMediaIngredients();
+  }
+
+  function handleMediaDetections(detections) {
+    if (!detections || !detections.length) return;
+    const now = performance.now();
+    if (now - MEDIA_LAST_SCAN_MS < 700) return;
+
+    if (MEDIA_CAM_MODE === "vessel") {
+      for (const det of detections) {
+        const tid = Number(det.id);
+        if (tid >= 100 && tid <= 299) {
+          MEDIA_LAST_SCAN_MS = now;
+          if (navigator.vibrate) navigator.vibrate([60, 30, 80]);
+          const ves = ((MEDIA_CATALOG && MEDIA_CATALOG.vessels) || []).find((v) => Number(v.tag_id) === tid);
+          if (ves) {
+            MEDIA_SELECTED_VESSEL_ID = ves.item_id;
+            document.getElementById("mediaVesselSelect").value = String(ves.item_id);
+            renderMediaVesselCard();
+            document.getElementById("mediaCamStatus").textContent = `✓ Scanned ${ves.code} (#${String(tid).padStart(3, "0")})`;
+            closeMediaCamera();
+          } else {
+            document.getElementById("regVesTag").value = String(tid);
+            document.getElementById("mediaRegVesselForm").hidden = false;
+            document.getElementById("regVesselToast").textContent = `Tag #${String(tid).padStart(3, "0")} is not registered yet — fill details below to register this bottle.`;
+            document.getElementById("regVesselToast").hidden = false;
+            closeMediaCamera();
+          }
+          return;
+        }
+      }
+      return;
+    }
+
+    if (MEDIA_CAM_MODE === "ingredient") {
+      for (const det of detections) {
+        const tid = Number(det.id);
+        const indices = MEDIA_TARGET_ING_IDX != null
+          ? [MEDIA_TARGET_ING_IDX]
+          : MEDIA_ING_STATE.map((_, i) => i);
+        for (const idx of indices) {
+          const ing = MEDIA_ING_STATE[idx];
+          const matchBottle = (ing.stock_bottles || []).find((b) => Number(b.tag_id) === tid);
+          if (matchBottle) {
+            MEDIA_LAST_SCAN_MS = now;
+            if (navigator.vibrate) navigator.vibrate([70, 40, 100]);
+            ing.added = true;
+            ing.used_batch_id = matchBottle.item_id;
+            ing.used_batch_code = matchBottle.code;
+            document.getElementById("mediaCamStatus").textContent = `✓ Checked off ${ing.component} (${matchBottle.code}, #${String(tid).padStart(3, "0")})`;
+            renderMediaIngredients();
+            if (MEDIA_TARGET_ING_IDX != null) {
+              setTimeout(() => closeMediaCamera(), 600);
+            }
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  function drawMediaOverlay(detections) {
+    mediaCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
+    const targetTags = new Set();
+    if (MEDIA_CAM_MODE === "ingredient") {
+      const indices = MEDIA_TARGET_ING_IDX != null ? [MEDIA_TARGET_ING_IDX] : MEDIA_ING_STATE.map((_, i) => i);
+      indices.forEach((idx) => {
+        (MEDIA_ING_STATE[idx]?.stock_bottles || []).forEach((b) => {
+          if (b.tag_id != null) targetTags.add(Number(b.tag_id));
+        });
+      });
+    }
+    for (const det of detections || []) {
+      const tid = Number(det.id);
+      const isMatch =
+        (MEDIA_CAM_MODE === "vessel" && tid >= 100 && tid <= 299) ||
+        (MEDIA_CAM_MODE === "ingredient" && targetTags.has(tid));
+      mediaCtx.strokeStyle = isMatch ? "#eab308" : "rgba(255,255,255,0.45)";
+      mediaCtx.lineWidth = isMatch ? 4 : 2;
+      if (det.corners && det.corners.length === 4) {
+        mediaCtx.beginPath();
+        mediaCtx.moveTo(det.corners[0][0], det.corners[0][1]);
+        for (let i = 1; i < 4; i++) mediaCtx.lineTo(det.corners[i][0], det.corners[i][1]);
+        mediaCtx.closePath();
+        mediaCtx.stroke();
+      }
+      mediaCtx.fillStyle = isMatch ? "#eab308" : "#fff";
+      mediaCtx.font = "700 14px 'JetBrains Mono', monospace";
+      mediaCtx.fillText(`#${String(tid).padStart(3, "0")}`, (det.cx || 20) - 18, (det.cy || 20) - 10);
+    }
+  }
+
+  function showMediaErr(msg) {
+    const el = document.getElementById("mediaErrToast");
+    el.textContent = `✗ ${msg}`;
+    el.hidden = false;
+  }
+  function hideMediaErr() {
+    document.getElementById("mediaErrToast").hidden = true;
+  }
+
+  document.getElementById("mediaRecipeSearch").addEventListener("input", () => populateMediaSelects());
+  document.getElementById("btnMediaBackParent").onclick = () => returnToParentRecipe();
+  document.getElementById("btnMediaDoneBackParent").onclick = () => returnToParentRecipe();
+
+  document.getElementById("mediaRecipeSelect").addEventListener("change", (ev) => {
+    selectMediaRecipe(ev.target.value ? Number(ev.target.value) : null);
+  });
+  document.getElementById("mediaVolumeInput").addEventListener("input", (ev) => {
+    const v = parseFloat(ev.target.value);
+    if (Number.isFinite(v) && v > 0) rescaleMediaIngredients(v);
+  });
+  document.querySelectorAll("[data-media-vol]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const v = Number(btn.dataset.mediaVol);
+      document.getElementById("mediaVolumeInput").value = String(v);
+      rescaleMediaIngredients(v);
+    });
+  });
+  document.getElementById("btnMediaScanAnyIng").onclick = () => openMediaCamera("ingredient", null);
+  document.getElementById("btnMediaScanVessel").onclick = () => openMediaCamera("vessel", null);
+  document.getElementById("btnMediaCloseCam").onclick = () => closeMediaCamera();
+
+  document.getElementById("mediaVesselSelect").addEventListener("change", (ev) => {
+    MEDIA_SELECTED_VESSEL_ID = ev.target.value ? Number(ev.target.value) : null;
+    renderMediaVesselCard();
+  });
+
+  document.getElementById("btnMediaToggleRegVessel").onclick = () => {
+    const f = document.getElementById("mediaRegVesselForm");
+    f.hidden = !f.hidden;
+    if (!f.hidden && MEDIA_CATALOG && MEDIA_CATALOG.next_vessel_tag_id != null && !document.getElementById("regVesTag").value) {
+      document.getElementById("regVesTag").value = String(MEDIA_CATALOG.next_vessel_tag_id);
+    }
+  };
+  document.getElementById("btnRegVesselCancel").onclick = () => {
+    document.getElementById("mediaRegVesselForm").hidden = true;
+  };
+  document.getElementById("btnRegVesselSubmit").onclick = async () => {
+    const btn = document.getElementById("btnRegVesselSubmit");
+    const toast = document.getElementById("regVesselToast");
+    toast.hidden = true;
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    try {
+      const resp = await fetch("/api/media/vessels/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vessel_type: document.getElementById("regVesType").value,
+          nominal_capacity_ml: document.getElementById("regVesCap").value,
+          apriltag_id: document.getElementById("regVesTag").value,
+          tare_weight_g: document.getElementById("regVesTare").value,
+        }),
+      });
+      const d = await resp.json();
+      if (!resp.ok) throw new Error(d.detail || `HTTP ${resp.status}`);
+      toast.textContent = `✓ Registered ${d.code} (AprilTag #${String(d.apriltag_id).padStart(3, "0")})`;
+      toast.hidden = false;
+      MEDIA_SELECTED_VESSEL_ID = d.item_id;
+      await loadMediaRecipes(true);
+      document.getElementById("mediaVesselSelect").value = String(d.item_id);
+      renderMediaVesselCard();
+      mountLabelPrinter(document.getElementById("regVesselLabelBox"), d.item_id, {
+        heading: `Print Permanent Vessel AprilTag (#${String(d.apriltag_id).padStart(3, "0")} — Cap & Side)`,
+      });
+    } catch (e) {
+      toast.textContent = `✗ ${e.message}`;
+      toast.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Save Vessel & Print AprilTag";
+    }
+  };
+
+  document.getElementById("mediaPhotoInput").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      MEDIA_PHOTO_DATA_URL = String(reader.result || "");
+      const img = document.getElementById("mediaPhotoPreview");
+      img.src = MEDIA_PHOTO_DATA_URL;
+      img.hidden = false;
+      document.getElementById("btnMediaClearPhoto").hidden = false;
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById("btnMediaClearPhoto").onclick = () => {
+    MEDIA_PHOTO_DATA_URL = "";
+    document.getElementById("mediaPhotoInput").value = "";
+    document.getElementById("mediaPhotoPreview").hidden = true;
+    document.getElementById("btnMediaClearPhoto").hidden = true;
+  };
+
+  document.getElementById("btnMediaComplete").onclick = async () => {
+    if (!MEDIA_DETAIL) return;
+    hideMediaErr();
+    const btn = document.getElementById("btnMediaComplete");
+    btn.disabled = true;
+    btn.textContent = "Creating batch & experiment in eLabFTW…";
+    try {
+      const payload = {
+        solution_id: MEDIA_DETAIL.solution.id,
+        volume_ml: parseFloat(document.getElementById("mediaVolumeInput").value),
+        vessel_id: MEDIA_SELECTED_VESSEL_ID,
+        storage_id: Number(document.getElementById("mediaStorageSelect").value),
+        expiry: document.getElementById("mediaExpiryInput").value,
+        notes: document.getElementById("mediaNotesInput").value,
+        photo_data_url: MEDIA_PHOTO_DATA_URL,
+        ingredients: MEDIA_ING_STATE.map((ing) => ({
+          component: ing.component,
+          source_id: ing.source_id,
+          target_amount: ing.target_amount,
+          unit: ing.unit,
+          actual_amount: ing.actual_amount,
+          added: ing.added,
+          used_batch_id: ing.used_batch_id,
+          used_batch_code: ing.used_batch_code,
+        })),
+        steps_completed: MEDIA_STEP_STATE.map((st) => ({
+          ordering: st.ordering,
+          body: st.body,
+          done: st.done,
+        })),
+      };
+      const resp = await fetch("/api/media/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const d = await resp.json();
+      if (!resp.ok) throw new Error(d.detail || `HTTP ${resp.status}`);
+
+      const doneCard = document.getElementById("mediaDoneCard");
+      doneCard.hidden = false;
+      document.getElementById("mediaDoneTitle").textContent = `✓ Created ${d.batch_code} (${d.batch_title}) & Exp #${d.experiment_id}`;
+      document.getElementById("mediaDoneLinks").innerHTML = `
+        <a href="${escapeHtml(d.batch_elab_url)}" target="_blank" rel="noopener">Open Batch ${escapeHtml(d.batch_code)} in eLabFTW ↗</a>
+        <a href="${escapeHtml(d.experiment_elab_url)}" target="_blank" rel="noopener">Open Experiment #${d.experiment_id} in eLabFTW ↗</a>
+      `;
+      mountLabelPrinter(document.getElementById("mediaDoneLabelBox"), d.batch_id, {
+        heading: `Print Changeable Media Label (${d.batch_code} — QR & CLP only)`,
+        includeApriltag: false,
+      });
+      loadBootstrap(true);
+      loadMediaRecipes(true);
+    } catch (e) {
+      showMediaErr(e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✓ Create Batch + Experiment & Preview Label";
+    }
+  };
+
+  function resetMediaTab() {
+    closeMediaCamera();
+    MEDIA_DETAIL = null;
+    MEDIA_ING_STATE = [];
+    MEDIA_STEP_STATE = [];
+    MEDIA_SELECTED_VESSEL_ID = null;
+    MEDIA_PHOTO_DATA_URL = "";
+    MEDIA_PARENT_STACK = [];
+    renderMediaParentBanner();
+    document.getElementById("mediaRecipeSearch").value = "";
+    document.getElementById("mediaRecipeSelect").value = "";
+    populateMediaSelects();
+    document.getElementById("mediaVolRow").hidden = true;
+    document.getElementById("mediaWorkspace").hidden = true;
+    document.getElementById("mediaDoneCard").hidden = true;
+    document.getElementById("mediaNotesInput").value = "";
+    document.getElementById("mediaPhotoInput").value = "";
+    document.getElementById("mediaPhotoPreview").hidden = true;
+    document.getElementById("btnMediaClearPhoto").hidden = true;
+    hideMediaErr();
+  }
+  document.getElementById("btnMediaReset").onclick = resetMediaTab;
+  document.getElementById("btnMediaMakeAnother").onclick = resetMediaTab;
+
+  document.getElementById("auditLocationSelect").addEventListener("change", (ev) => {
+    selectAuditLocation(ev.target.value ? Number(ev.target.value) : null);
+  });
+  document.getElementById("btnAuditReset").onclick = () => {
+    AUDIT_FOUND_IDS = new Set();
+    AUDIT_UNEXPECTED_IDS = new Set();
+    document.getElementById("auditResultToast").hidden = true;
+    renderAuditChecklist();
+  };
+  document.getElementById("btnAuditFinish").onclick = async () => {
+    if (!AUDIT_STORAGE_ID) return;
+    const btn = document.getElementById("btnAuditFinish");
+    const toast = document.getElementById("auditResultToast");
+    const expected = getExpectedAuditItems(AUDIT_STORAGE_ID);
+    const foundIds = expected.filter((it) => AUDIT_FOUND_IDS.has(Number(it.item_id))).map((it) => Number(it.item_id));
+    const missingIds = expected.filter((it) => !AUDIT_FOUND_IDS.has(Number(it.item_id))).map((it) => Number(it.item_id));
+    const flagMissing = document.getElementById("chkAuditFlagMissing").checked;
+
+    btn.disabled = true;
+    btn.textContent = "Saving Audit to eLabFTW…";
+    toast.hidden = true;
+    try {
+      const resp = await fetch("/api/audit/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storage_id: AUDIT_STORAGE_ID,
+          found_item_ids: foundIds,
+          missing_item_ids: missingIds,
+          unexpected_item_ids: [...AUDIT_UNEXPECTED_IDS],
+          flag_missing: flagMissing,
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.detail || `HTTP ${resp.status}`);
+      toast.style.borderLeftColor = "var(--ok, #22c55e)";
+      toast.textContent = `✓ Audit saved for ${data.storage_short}: ${data.verified_count} verified, ${data.flagged_missing_count} flagged missing.`;
+      toast.hidden = false;
+      loadBootstrap(true);
+    } catch (e) {
+      toast.style.borderLeftColor = "var(--danger)";
+      toast.textContent = `✗ ${e.message}`;
+      toast.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✓ Finish Audit & Save to eLabFTW";
+    }
+  };
+
+  document.getElementById("btnRefreshElab").onclick = async () => {
+    await loadBootstrap(true);
+  };
+
+  document.getElementById("targetInput").addEventListener("input", (ev) => {
+    setTargetQuery(ev.target.value);
+  });
+  document.getElementById("btnClearTarget").onclick = () => setTargetQuery("");
+
+  document.getElementById("btnPinShelf").onclick = () => {
+    if (PINNED_STORAGE_ID) {
+      PINNED_STORAGE_ID = null;
+    } else if (LAST_SCENE_EVAL && LAST_SCENE_EVAL.scene_context && LAST_SCENE_EVAL.scene_context.storage_id) {
+      PINNED_STORAGE_ID = LAST_SCENE_EVAL.scene_context.storage_id;
+    }
+    LAST_EVAL_KEY = "";
+    if (BOOT && LAST_DETECTIONS.length === 0) {
+      syncSceneEvaluationWithServer([]);
+    }
+  };
+
+  document.getElementById("btnStartCam").onclick = () => startMobileCamera();
+  document.getElementById("btnTorch").onclick = async () => {
+    if (!CAM_STREAM) return;
+    const track = CAM_STREAM.getVideoTracks()[0];
+    if (!track) return;
+    TORCH_ON = !TORCH_ON;
+    await track.applyConstraints({ advanced: [{ torch: TORCH_ON }] });
+    document.getElementById("btnTorch").classList.toggle("active-torch", TORCH_ON);
+  };
+
+  document.getElementById("photoInput").addEventListener("change", (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    stopMobileCamera();
+    document.getElementById("btnStartCam").hidden = false;
+    const img = new Image();
+    img.onload = () => {
+      STILL_IMAGE = img;
+      LAST_EVAL_KEY = "";
+    };
+    img.src = URL.createObjectURL(file);
+  });
+
+  // Receive events
+  document.getElementById("receiveCameraInput").addEventListener("change", (ev) => {
+    handleReceivePhoto(ev.target.files && ev.target.files[0]);
+  });
+  document.getElementById("receiveGalleryInput").addEventListener("change", (ev) => {
+    handleReceivePhoto(ev.target.files && ev.target.files[0]);
+  });
+  document.getElementById("btnReceiveManual").onclick = () => {
+    document.getElementById("captureBox").hidden = true;
+    showReceiveStep2({});
+  };
+  document.getElementById("btnRetakePhoto").onclick = () => resetReceiveFlow();
+  document.getElementById("btnReceiveAnother").onclick = () => resetReceiveFlow();
+  document.getElementById("btnToggleExpected").onclick = () => {
+    EXPECTED_COLLAPSED = !EXPECTED_COLLAPSED;
+    renderOpenProcurement();
+  };
+  document.getElementById("btnRefreshExpected").onclick = () => loadOpenProcurement();
+  document.getElementById("recBottleCount").addEventListener("input", () => {
+    const n = parseInt(document.getElementById("recBottleCount").value, 10) || 1;
+    document.getElementById("recProcQtyWrap").hidden = n <= 1;
+  });
+  document.getElementById("btnSkipPrinting").onclick = () => {
+    if (LAST_CREATED_BATCH) showReceiveStep4(LAST_CREATED_BATCH);
+  };
+  document.getElementById("btnContinueToPutaway").onclick = () => {
+    if (LAST_CREATED_BATCH) showReceiveStep4(LAST_CREATED_BATCH);
+  };
+  document.getElementById("chkPutawayConfirm").addEventListener("change", (ev) => {
+    document.getElementById("btnConfirmPutaway").disabled = !ev.target.checked;
+  });
+  document.getElementById("btnConfirmPutaway").onclick = async () => {
+    if (!LAST_CREATED_BATCH || !LAST_CREATED_BATCH.item_id) return;
+    const btn = document.getElementById("btnConfirmPutaway");
+    const errEl = document.getElementById("putawayErrorBox");
+    errEl.hidden = true;
+    btn.disabled = true;
+    btn.textContent = "Confirming…";
+    try {
+      const resp = await fetch(`/api/items/${LAST_CREATED_BATCH.item_id}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "confirm_putaway" }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.detail || `Confirm failed (HTTP ${resp.status})`);
+      }
+      removePendingPutaway(LAST_CREATED_BATCH.item_id);
+      document.getElementById("putawayActionButtons").hidden = true;
+      document.getElementById("putawayCheckRow").hidden = true;
+      document.getElementById("putawayConfirmedWrap").hidden = false;
+      loadBootstrap(true);
+    } catch (e) {
+      errEl.textContent = `✗ ${e.message}`;
+      errEl.hidden = false;
+      btn.disabled = false;
+      btn.textContent = "✓ Confirm Stored in Location";
+    }
+  };
+  document.getElementById("btnDelayPutaway").onclick = () => {
+    if (LAST_CREATED_BATCH) {
+      addPendingPutaway(LAST_CREATED_BATCH);
+    }
+    resetReceiveFlow();
+  };
+
+  document.getElementById("receiveStep2").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const btn = document.getElementById("btnCreateBatch");
+    const errEl = document.getElementById("receiveSubmitError");
+    errEl.hidden = true;
+
+    const substance = document.getElementById("recSubstance").value.trim();
+    if (!substance) {
+      errEl.textContent = "Substance name is required.";
+      errEl.hidden = false;
+      return;
+    }
+
+    const qtyRaw = document.getElementById("recQty").value.trim();
+    const vendorVal = document.getElementById("recVendorItem").value;
+    const storageVal = document.getElementById("recStorage").value;
+    const tagRaw = document.getElementById("recAprilTag").value.trim();
+
+    btn.disabled = true;
+    btn.textContent = "Adding Batch to eLabFTW…";
+
+    try {
+      const ext = (LAST_EXTRACT_DATA && LAST_EXTRACT_DATA.extracted) || {};
+      const resp = await fetch("/api/receive/create-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          substance_name: substance,
+          quantity_value: qtyRaw !== "" ? qtyRaw : "",
+          quantity_unit: document.getElementById("recUnit").value,
+          lot_number: document.getElementById("recLot").value.trim(),
+          expiry: document.getElementById("recExpiry").value || "",
+          container_state: document.getElementById("recState").value,
+          vendor_item_id: vendorVal ? Number(vendorVal) : null,
+          storage_id: storageVal ? Number(storageVal) : null,
+          apriltag_id: tagRaw !== "" ? Number(tagRaw) : null,
+          bottle_count: Math.max(1, Math.min(20, parseInt(document.getElementById("recBottleCount").value, 10) || 1)),
+          procurement_qty_increment: Math.max(0, Math.min(50, parseInt(document.getElementById("recProcQty").value, 10) || 1)),
+          supplier: ext.supplier || "",
+          catalog_number: ext.catalog_number || "",
+          ghs_signal: ext.ghs_signal || "None",
+          h_statements: Array.isArray(ext.h_statements) ? ext.h_statements : [],
+          storage_temp: ext.storage_temp || "RT",
+          hazard_source: vendorVal ? RECEIVE_HAZARD_SOURCE : "bottle",
+          update_vendor_item: Boolean(vendorVal && RECEIVE_HAZARD_SOURCE === "bottle" && document.getElementById("chkUpdateVendorItem").checked),
+          notes: document.getElementById("recNotes").value.trim(),
+          image_data_url: RECEIVE_IMAGE_DATA_URL || null,
+        }),
+      });
+      const rawText = await resp.text();
+      let res = {};
+      try { res = rawText ? JSON.parse(rawText) : {}; } catch (_) {}
+      if (!resp.ok) {
+        throw new Error(res.detail || `Create failed (HTTP ${resp.status})`);
+      }
+
+      document.getElementById("receiveStep1").hidden = true;
+      document.getElementById("receiveStep2").hidden = true;
+      document.getElementById("receiveStep3").hidden = false;
+      document.getElementById("receiveStep4").hidden = true;
+      document.getElementById("afterPrintContinueWrap").hidden = true;
+
+      const batchCode = res.code || res.batch_code || (res.item && res.item.code) || "Created";
+      document.getElementById("doneBatchCode").textContent = batchCode;
+
+      const tagOut = res.apriltag_id ?? (tagRaw !== "" ? Number(tagRaw) : null);
+      const storageSel = document.getElementById("recStorage");
+      const storageLabel = res.storage_short || (storageSel.selectedIndex > 0 ? storageSel.options[storageSel.selectedIndex].text : "Unassigned");
+      const photoStatus = res.photo_uploaded
+        ? "✓ Attached to batch"
+        : (RECEIVE_IMAGE_DATA_URL ? "Not uploaded (offline/error)" : "No photo");
+
+      const procRow = res.procurement_updated
+        ? `<div class="done-row"><span style="color:var(--muted)">Procurement</span><span style="color:#86efac">✓ Req #${escapeHtml(res.procurement_updated.id)} (${escapeHtml(res.procurement_updated.qty_received)}/${escapeHtml(res.procurement_updated.qty_ordered)} ${res.procurement_updated.state === 40 ? "Received" : "Partially received"})</span></div>`
+        : "";
+      const poRow = res.po_status && res.po_status.po_ready_message
+        ? `<div class="po-ready-banner" style="margin-top:6px">✓ ${escapeHtml(res.po_status.po_ready_message)}</div>`
+        : "";
+      const multiRow = Array.isArray(res.created_batches) && res.created_batches.length > 1
+        ? `<div class="done-row"><span style="color:var(--muted)">All ${res.created_batches.length} bottles</span><strong class="mono">${escapeHtml(res.created_batches.map((b) => `${b.code} (#${b.apriltag_id ?? "—"})`).join(", "))}</strong></div>`
+        : "";
+
+      document.getElementById("doneSummary").innerHTML = `
+        <div class="done-row"><span style="color:var(--muted)">Batch</span><strong class="mono">${escapeHtml(batchCode)}</strong></div>
+        <div class="done-row"><span style="color:var(--muted)">AprilTag</span><strong class="mono">${tagOut !== null && tagOut !== undefined ? `#${String(tagOut).padStart(3, "0")}` : "None"}</strong></div>
+        ${multiRow}
+        <div class="done-row"><span style="color:var(--muted)">Shelf</span><strong>${escapeHtml(storageLabel)}</strong></div>
+        <div class="done-row"><span style="color:var(--muted)">Photo</span><span>${escapeHtml(photoStatus)}</span></div>
+        ${procRow}
+        ${poRow}
+      `;
+      loadOpenProcurement();
+
+      const createdItemId = res.item_id || (res.item && res.item.item_id);
+      LAST_CREATED_BATCH = {
+        item_id: createdItemId,
+        code: batchCode,
+        title: res.title || substance,
+        substance_name: substance,
+        apriltag_id: tagOut,
+        storage_id: res.storage_id ?? (storageVal ? Number(storageVal) : null),
+        storage_short: storageLabel,
+        storage_full_path: res.storage_full_path || storageLabel,
+        ghs_signal: res.ghs_signal || "None",
+        h_statements: Array.isArray(res.h_statements) ? res.h_statements : [],
+        ghs_words: Array.isArray(res.ghs_words) ? res.ghs_words : [],
+        class_label: res.class_label || "",
+        sds_url: res.sds_url || "",
+        vendor_item_updated: Boolean(res.vendor_item_updated),
+        elab_url: res.elab_url || (res.item && res.item.elab_url) || "#",
+      };
+
+      const recLabels = document.getElementById("receiveLabelsBox");
+      if (createdItemId) {
+        mountLabelPrinter(recLabels, createdItemId, {
+          heading: "Print Labels — 32 × 12 mm Zebra",
+          onPrinted: () => {
+            document.getElementById("afterPrintContinueWrap").hidden = false;
+          },
+        });
+      } else {
+        recLabels.innerHTML = "";
+        recLabels.hidden = true;
+      }
+
+      loadBootstrap(true);
+    } catch (e) {
+      errEl.textContent = `✗ ${e.message}`;
+      errEl.hidden = false;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Add Batch to eLabFTW";
+    }
+  });
+
+  // List events
+  document.getElementById("listSearchInput").addEventListener("input", () => renderList());
+  document.getElementById("pillItems").onclick = () => {
+    LIST_MODE = "items";
+    document.getElementById("pillItems").classList.add("active");
+    document.getElementById("pillShelves").classList.remove("active");
+    renderList();
+  };
+  document.getElementById("pillShelves").onclick = () => {
+    LIST_MODE = "shelves";
+    document.getElementById("pillShelves").classList.add("active");
+    document.getElementById("pillItems").classList.remove("active");
+    renderList();
+  };
+
+  // Modal close bindings
+  document.getElementById("btnCloseLabelModal").onclick = () => closeLabelModal();
+  document.getElementById("labelModal").addEventListener("click", (ev) => {
+    if (ev.target === ev.currentTarget) {
+      closeLabelModal();
+    }
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !document.getElementById("labelModal").hidden) {
+      closeLabelModal();
+    }
+  });
+
+  // Start camera & render loop immediately, fetch tag codes + bootstrap in parallel
+  renderPendingPutawayQueue();
+  startMobileCamera();
+  requestAnimationFrame(tickLoop);
+  loadTagCodes();
+  loadBootstrap(false);
+  loadOpenProcurement();
+})();
+</script>
+</body>
+</html>

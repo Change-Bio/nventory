@@ -1,0 +1,6 @@
+starlette==0.46.2
+uvicorn==0.34.3
+pyjwt[crypto]==2.10.1
+anyio==4.9.0
+httpx==0.28.1
+openpyxl==3.1.5
