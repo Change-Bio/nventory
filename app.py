@@ -981,8 +981,88 @@ async def _get_gcs_access_token() -> str:
         return tok
 
 
+MAX_RECEIVE_MEDIA_ITEMS = 10
+MAX_RECEIVE_IMAGE_DATA_URL_BYTES = 8 * 1024 * 1024
+MAX_RECEIVE_VIDEO_DATA_URL_BYTES = 20 * 1024 * 1024
+MAX_RECEIVE_TOTAL_MEDIA_BYTES = 24 * 1024 * 1024
+
+_MEDIA_MIME_EXTS: dict[str, str] = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "video/quicktime": "mov",
+    "video/x-m4v": "m4v",
+    "video/3gpp": "3gp",
+    "video/mpeg": "mpg",
+    "video/mpg": "mpg",
+    "video/x-msvideo": "avi",
+    "video/avi": "avi",
+}
+
+
+def _collect_media_data_urls(payload: dict[str, Any]) -> list[str]:
+    """Accept either `media_data_urls` (list) or legacy `image_data_url` (single string)."""
+    raw_list = payload.get("media_data_urls")
+    if raw_list is not None:
+        if not isinstance(raw_list, list):
+            raise ValueError("media_data_urls must be a list of data:image/... or data:video/... URLs.")
+        return [str(item or "").strip() for item in raw_list if str(item or "").strip()]
+    single = str(payload.get("image_data_url") or "").strip()
+    return [single] if single else []
+
+
+def _parse_media_data_url(data_url: str) -> tuple[str, str, str, bytes]:
+    """Parse a data:image/... or data:video/... base64 URL into (kind, mime_type, ext, raw_bytes)."""
+    if not data_url or not data_url.startswith(("data:image/", "data:video/")) or "," not in data_url:
+        raise ValueError("Each media item must be a non-empty data:image/... or data:video/... base64 URL.")
+    header, b64_data = data_url.split(",", 1)
+    mime_type = header.split(";")[0].split(":", 1)[1].strip().lower()
+    if not mime_type.startswith(("image/", "video/")):
+        raise ValueError(f"Unsupported media MIME type: {mime_type!r}.")
+    kind = "video" if mime_type.startswith("video/") else "image"
+    ext = _MEDIA_MIME_EXTS.get(mime_type) or ("mp4" if kind == "video" else "jpg")
+    try:
+        raw_bytes = base64.b64decode(b64_data)
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"Invalid base64 media data: {exc}") from exc
+    return kind, mime_type, ext, raw_bytes
+
+
+def _build_media_upload_payloads(
+    media_data_urls: list[str], *, prefix: str = "arrival_", strict: bool = False
+) -> list[tuple[str, bytes, str]]:
+    """Decode media data URLs into (filename, bytes, mime_type) tuples with clean sequential names."""
+    parsed: list[tuple[str, str, str, bytes]] = []
+    for url in media_data_urls:
+        try:
+            parsed.append(_parse_media_data_url(url))
+        except Exception as e:  # noqa: BLE001
+            if strict:
+                raise
+            logger.warning("Failed decoding arrival media item: %s", e)
+
+    image_total = sum(1 for kind, *_ in parsed if kind == "image")
+    video_total = sum(1 for kind, *_ in parsed if kind == "video")
+    image_idx = 0
+    video_idx = 0
+    payloads: list[tuple[str, bytes, str]] = []
+    for kind, mime_type, ext, raw_bytes in parsed:
+        if kind == "video":
+            video_idx += 1
+            stem = f"{prefix}video" if video_total == 1 else f"{prefix}video_{video_idx}"
+        else:
+            image_idx += 1
+            stem = f"{prefix}photo" if image_total == 1 else f"{prefix}photo_{image_idx}"
+        payloads.append((f"{stem}.{ext}", raw_bytes, mime_type))
+    return payloads
+
+
 async def _archive_extraction(
-    image_data_url: str,
+    media_data_urls: str | list[str],
     *,
     actor_email: str,
     status: str,
@@ -992,7 +1072,7 @@ async def _archive_extraction(
     extracted: dict[str, Any] | None = None,
     error: str | None = None,
 ) -> None:
-    """Best-effort archive of extraction photo and result JSON, for debugging and audit.
+    """Best-effort archive of extraction media (photos/videos) and result JSON, for debugging and audit.
 
     Writes to INVENTORY_ARCHIVE_DIR and/or INVENTORY_ARCHIVE_BUCKET; a failure is logged and never
     fails the extraction.
@@ -1006,10 +1086,8 @@ async def _archive_extraction(
         run_id = f"{stamp}_{uuid.uuid4().hex[:8]}"
         base_path = f"{ARCHIVE_PREFIX}/{day}/{run_id}" if ARCHIVE_PREFIX else f"{day}/{run_id}"
 
-        header, b64_data = image_data_url.split(",", 1)
-        mime_type = header.split(";")[0].split(":", 1)[1] or "image/jpeg"
-        ext = "png" if "png" in mime_type else ("webp" if "webp" in mime_type else "jpg")
-        img_bytes = base64.b64decode(b64_data)
+        urls = [media_data_urls] if isinstance(media_data_urls, str) else list(media_data_urls)
+        media_payloads = _build_media_upload_payloads(urls, prefix="", strict=False)
 
         record = {
             "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", now),
@@ -1017,6 +1095,8 @@ async def _archive_extraction(
             "model_alias": LITELLM_MODEL,
             "reasoning_effort": LITELLM_REASONING_EFFORT,
             "max_tokens": LITELLM_MAX_TOKENS,
+            "media_count": len(media_payloads),
+            "media_types": [mime for _, _, mime in media_payloads],
             "status": status,
             "finish_reason": finish_reason,
             "usage": usage or {},
@@ -1025,10 +1105,10 @@ async def _archive_extraction(
             "error": error,
         }
         record_bytes = json.dumps(record, indent=2).encode("utf-8")
-        objects = (
-            (f"{base_path}/photo.{ext}", img_bytes, mime_type),
-            (f"{base_path}/result.json", record_bytes, "application/json"),
-        )
+        objects: list[tuple[str, bytes, str]] = [
+            (f"{base_path}/{fname}", raw_bytes, mime_type) for fname, raw_bytes, mime_type in media_payloads
+        ]
+        objects.append((f"{base_path}/result.json", record_bytes, "application/json"))
     except Exception as e:  # noqa: BLE001
         logger.warning("Extraction archive failed: %s: %s", type(e).__name__, e)
         return
@@ -1047,7 +1127,7 @@ async def _archive_extraction(
     try:
         token = await _get_gcs_access_token()
         auth_headers = {"Authorization": f"Bearer {token}"}
-        async with httpx.AsyncClient(timeout=10.0, transport=_gcs_transport) as gc:
+        async with httpx.AsyncClient(timeout=30.0, transport=_gcs_transport) as gc:
             for obj_name, body, ctype in objects:
                 url = (
                     f"https://storage.googleapis.com/upload/storage/v1/b/{ARCHIVE_BUCKET}/o"
@@ -2682,16 +2762,33 @@ def _synthetic_gef(storage_temp: Any, ghs_signal: Any, h_statements: Any) -> dic
     }
 
 
-async def extract_label_with_litellm(image_data_url: str, actor_email: str = "") -> dict[str, Any]:
+async def extract_label_with_litellm(media_data_urls: str | list[str], actor_email: str = "") -> dict[str, Any]:
     if not LITELLM_API_KEY and _llm_transport is None:
         raise LlmError("INVENTORY_LITELLM_API_KEY is not configured on this server.")
     llm_base = LITELLM_URL or ("https://llm.example.org" if _llm_transport is not None else "")
     if not llm_base:
         raise LlmError("INVENTORY_LITELLM_URL is not configured on this server.")
-    if not image_data_url or not image_data_url.startswith("data:image/"):
-        raise ValueError("image_data_url must be a non-empty data:image/... base64 URL.")
-    if len(image_data_url) > 8 * 1024 * 1024:
-        raise ValueError("image_data_url exceeds 8 MB limit.")
+
+    urls = [media_data_urls.strip()] if isinstance(media_data_urls, str) else [str(u or "").strip() for u in media_data_urls]
+    urls = [u for u in urls if u]
+    if not urls:
+        raise ValueError("At least one data:image/... or data:video/... base64 URL is required.")
+    if len(urls) > MAX_RECEIVE_MEDIA_ITEMS:
+        raise ValueError(f"At most {MAX_RECEIVE_MEDIA_ITEMS} media items can be submitted at once.")
+
+    total_len = 0
+    has_video = False
+    for idx, url in enumerate(urls, start=1):
+        kind, _mime, _ext, _raw = _parse_media_data_url(url)
+        if kind == "video":
+            has_video = True
+            if len(url) > MAX_RECEIVE_VIDEO_DATA_URL_BYTES:
+                raise ValueError(f"Video #{idx} exceeds the 15 MB limit; record a shorter clip or take multiple photos.")
+        elif len(url) > MAX_RECEIVE_IMAGE_DATA_URL_BYTES:
+            raise ValueError(f"Image #{idx} exceeds the 8 MB limit.")
+        total_len += len(url)
+    if total_len > MAX_RECEIVE_TOTAL_MEDIA_BYTES:
+        raise ValueError("Combined media exceeds the 18 MB upload limit; remove a file or record a shorter clip.")
 
     snap = await get_inventory_snapshot()
     vendor_items: list[dict[str, Any]] = snap.get("vendor_items") or []
@@ -2702,7 +2799,9 @@ async def extract_label_with_litellm(image_data_url: str, actor_email: str = "")
 
     system_prompt = (
         "You are a laboratory chemical & reagent receiving assistant. "
-        "Extract structured label information from the photo of a chemical bottle, reagent kit, or delivery slip. "
+        "Extract structured label information from the photo(s) and/or video(s) of a chemical bottle, reagent kit, or delivery slip. "
+        "Combine details across all provided views (for example substance name on the front, lot number and expiry on the back or cap, "
+        "GHS hazards on the side, or SKU details on a packing slip). "
         "Return ONLY valid JSON with these keys:\n"
         "- substance_name (string)\n"
         "- supplier (string)\n"
@@ -2718,7 +2817,7 @@ async def extract_label_with_litellm(image_data_url: str, actor_email: str = "")
         "- notes (string, concise extra details such as purity, grade, CAS)"
     )
     user_prompt = (
-        "Extract the chemical/reagent details from this label photo.\n\n"
+        "Extract the chemical/reagent details from the attached label photo(s) and/or video(s).\n\n"
         "Existing eLabFTW vendor items (id | title | catalog_number):\n"
         f"{vendor_lines or '(none)'}"
     )
@@ -2730,17 +2829,15 @@ async def extract_label_with_litellm(image_data_url: str, actor_email: str = "")
     else:
         headers = {"Authorization": f"Bearer {LITELLM_API_KEY}"}
 
+    user_content: list[dict[str, Any]] = [{"type": "text", "text": user_prompt}]
+    for url in urls:
+        user_content.append({"type": "image_url", "image_url": {"url": url}})
+
     payload: dict[str, Any] = {
         "model": LITELLM_MODEL,
         "messages": [
             {"role": "system", "content": system_prompt},
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": user_prompt},
-                    {"type": "image_url", "image_url": {"url": image_data_url}},
-                ],
-            },
+            {"role": "user", "content": user_content},
         ],
         "response_format": {"type": "json_object"},
         "temperature": 0.1,
@@ -2753,7 +2850,7 @@ async def extract_label_with_litellm(image_data_url: str, actor_email: str = "")
     usage: dict[str, Any] = {}
     raw_text = ""
     try:
-        async with httpx.AsyncClient(timeout=45.0, transport=_llm_transport) as lc:
+        async with httpx.AsyncClient(timeout=90.0 if has_video else 45.0, transport=_llm_transport) as lc:
             resp = await lc.post(f"{llm_base}/v1/chat/completions", headers=headers, json=payload)
             if resp.is_error:
                 raise LlmError(f"LiteLLM gateway returned {resp.status_code}: {resp.text[:300]}")
@@ -2786,7 +2883,7 @@ async def extract_label_with_litellm(image_data_url: str, actor_email: str = "")
             exc,
         )
         await _archive_extraction(
-            image_data_url,
+            urls,
             actor_email=actor_email,
             status="error",
             finish_reason=finish_reason,
@@ -2827,7 +2924,7 @@ async def extract_label_with_litellm(image_data_url: str, actor_email: str = "")
     }
 
     await _archive_extraction(
-        image_data_url,
+        urls,
         actor_email=actor_email,
         status="ok",
         finish_reason=finish_reason,
@@ -2973,7 +3070,10 @@ async def create_received_batch(payload: dict[str, Any], actor_email: str) -> di
     supplier = str(payload.get("supplier") or "").strip()
     catalog_number = str(payload.get("catalog_number") or "").strip()
     notes = str(payload.get("notes") or "").strip()
-    image_data_url = str(payload.get("image_data_url") or "").strip()
+    media_data_urls = _collect_media_data_urls(payload)
+    if len(media_data_urls) > MAX_RECEIVE_MEDIA_ITEMS:
+        raise ValueError(f"At most {MAX_RECEIVE_MEDIA_ITEMS} media attachments can be uploaded at once.")
+    media_payloads = _build_media_upload_payloads(media_data_urls, prefix="arrival_", strict=False)
 
     extra_fields: dict[str, Any] = {
         "lot_number": {"type": "text", "value": lot_number},
@@ -3081,22 +3181,16 @@ async def create_received_batch(payload: dict[str, Any], actor_email: str) -> di
             "po_status": None,
             "elab_url": first["elab_url"],
             "photo_uploaded": False,
+            "attachments_uploaded": 0,
+            "attachments_total": len(media_payloads),
             "persisted": "memory",
         }
 
-    photo_uploaded = False
+    attachments_uploaded = 0
     vendor_item_updated = False
     procurement_updated: dict[str, Any] | None = None
     po_status: dict[str, Any] | None = None
     created_batches = []
-    img_payload: tuple[str, bytes, str] | None = None
-    if image_data_url.startswith("data:image/"):
-        try:
-            header, b64_data = image_data_url.split(",", 1)
-            mime_type = header.split(";")[0].split(":", 1)[1] or "image/jpeg"
-            img_payload = ("arrival_photo.jpg", base64.b64decode(b64_data), mime_type)
-        except Exception as e:  # noqa: BLE001
-            logger.warning("Failed decoding arrival photo: %s", e)
 
     try:
         qty_num = float(quantity_value) if quantity_value else 1.0
@@ -3164,15 +3258,15 @@ async def create_received_batch(payload: dict[str, Any], actor_email: str) -> di
             if ctr.is_error:
                 logger.warning("eLabFTW container /items/%s/containers/%s failed: %s", b_id, storage_id, ctr.status_code)
 
-            if img_payload is not None:
+            for media_payload in media_payloads:
                 try:
-                    ur = await c.post(f"/items/{b_id}/uploads", files={"file": img_payload})
-                    if idx == 0:
-                        photo_uploaded = not ur.is_error
+                    ur = await c.post(f"/items/{b_id}/uploads", files={"file": media_payload}, timeout=60.0)
                     if ur.is_error:
-                        logger.warning("Photo upload to item #%s returned %s", b_id, ur.status_code)
+                        logger.warning("Media upload %s to item #%s returned %s", media_payload[0], b_id, ur.status_code)
+                    elif idx == 0:
+                        attachments_uploaded += 1
                 except Exception as e:  # noqa: BLE001
-                    logger.warning("Photo upload to item #%s failed: %s", b_id, e)
+                    logger.warning("Media upload %s to item #%s failed: %s", media_payload[0], b_id, e)
 
             comment_parts = [f"[nventory] Received new batch by {actor_email}."]
             if bottle_count > 1:
@@ -3301,7 +3395,9 @@ async def create_received_batch(payload: dict[str, Any], actor_email: str) -> di
         "procurement_updated": procurement_updated,
         "po_status": po_status,
         "elab_url": first["elab_url"],
-        "photo_uploaded": photo_uploaded,
+        "photo_uploaded": attachments_uploaded > 0,
+        "attachments_uploaded": attachments_uploaded,
+        "attachments_total": len(media_payloads),
         "persisted": "elabftw",
     }
 
@@ -3451,9 +3547,9 @@ async def api_receive_extract(request: Request):
         body = await request.json()
     except Exception:  # noqa: BLE001
         return JSONResponse({"detail": "Invalid JSON body."}, status_code=400)
-    image_data_url = str(body.get("image_data_url") or "").strip()
     try:
-        res = await extract_label_with_litellm(image_data_url, actor_email=_email(request))
+        media_data_urls = _collect_media_data_urls(body)
+        res = await extract_label_with_litellm(media_data_urls, actor_email=_email(request))
         return JSONResponse(res)
     except json.JSONDecodeError as e:
         logger.warning("api_receive_extract JSONDecodeError: %s", e)

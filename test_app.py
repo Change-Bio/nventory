@@ -309,6 +309,7 @@ class FakeElab:
         self.compound_links: dict[int, list[int]] = {}
         self.containers: dict[int, list[dict[str, Any]]] = {}
         self.uploads: dict[int, list[int]] = {}
+        self.upload_requests: dict[int, list[bytes]] = {}
         self.upload_blobs: dict[tuple[int, int], bytes] = {}
         self.templates: dict[int, dict[str, Any]] = {}
         self.experiments: dict[int, dict[str, Any]] = {}
@@ -475,6 +476,7 @@ class FakeElab:
                 return httpx.Response(201, json={"id": 1})
             if req.method == "POST" and len(parts) == 3 and parts[2] == "uploads":
                 self.uploads.setdefault(iid, []).append(len(req.content))
+                self.upload_requests.setdefault(iid, []).append(req.content)
                 return httpx.Response(201, json={"id": 1})
             if req.method == "GET" and len(parts) == 4 and parts[2] == "uploads":
                 uid = int(parts[3])
@@ -1655,6 +1657,124 @@ def test_dynamic_elab_schema_and_storage_location_ssot():
     # Batch #310 resolved against the dynamically loaded shelf #501
     assert boot["tags"]["310"]["current_storage_id"] == 501
     assert boot["tags"]["310"]["home_valid"] is True
+
+
+def test_receive_multi_image_and_video_extract_archive_and_elab_attachments():
+    import tempfile
+
+    archive_dir = tempfile.mkdtemp(prefix="nventory-multimedia-")
+    try:
+        fake = FakeElab()
+        mod = load({
+            "INVENTORY_DEV_EMAIL": "user@example.org",
+            "INVENTORY_ELAB_API_KEY": "fake-elab",
+            "INVENTORY_LITELLM_API_KEY": "fake-llm-key",
+            "INVENTORY_ARCHIVE_DIR": archive_dir,
+        })
+        mod._transport = httpx.MockTransport(fake.handler)
+
+        captured_llm: dict[str, Any] = {}
+
+        def llm_handler(req: httpx.Request) -> httpx.Response:
+            captured_llm["body"] = json.loads(req.content)
+            content = json.dumps({
+                "substance_name": "Ammonium chloride",
+                "supplier": "Sigma-Aldrich",
+                "catalog_number": "A9434",
+                "lot_number": "LOT-MULTI-42",
+                "quantity_value": "500",
+                "quantity_unit": "g",
+                "expiry": "2029-03-15",
+                "storage_temp": "RT",
+                "ghs_signal": "Warning",
+                "h_statements": ["H302", "H319"],
+                "matched_vendor_item_id": 15,
+                "notes": "Front + back + video scan",
+            })
+            return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": content}}]})
+
+        mod._llm_transport = httpx.MockTransport(llm_handler)
+        c = client(mod)
+
+        img1 = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+        img2 = "data:image/png;base64,iVBORw0KGgo="
+        vid1 = "data:video/mp4;base64,AAAAIGZ0eXBpc29t"
+        vid_webm = "data:video/webm;codecs=vp8,opus;base64,GkXfo59ChoEBQveBAULygQ=="
+
+        # Validation checks
+        assert c.post("/api/receive/extract", json={"media_data_urls": []}).status_code == 400
+        assert c.post("/api/receive/extract", json={"media_data_urls": "not-a-list"}).status_code == 400
+        assert c.post("/api/receive/extract", json={"media_data_urls": ["data:application/pdf;base64,AQID"]}).status_code == 400
+        assert c.post("/api/receive/extract", json={"media_data_urls": [img1] * 11}).status_code == 400
+
+        # Multi-media extraction (2 photos + 1 video)
+        r_ext = c.post("/api/receive/extract", json={"media_data_urls": [img1, img2, vid1]})
+        assert r_ext.status_code == 200, r_ext.text
+        ext_data = r_ext.json()
+        assert ext_data["extracted"]["lot_number"] == "LOT-MULTI-42"
+
+        user_content = captured_llm["body"]["messages"][1]["content"]
+        assert user_content[0]["type"] == "text"
+        media_parts = [p["image_url"]["url"] for p in user_content[1:]]
+        assert media_parts == [img1, img2, vid1]
+
+        # Local archive stores all 3 media files with sequential names + result.json metadata
+        archived_names = sorted(p.name for p in Path(archive_dir).rglob("*") if p.is_file())
+        assert archived_names == ["photo_1.jpg", "photo_2.png", "result.json", "video.mp4"], archived_names
+        rec = json.loads(next(Path(archive_dir).rglob("result.json")).read_text())
+        assert rec["media_count"] == 3
+        assert rec["media_types"] == ["image/jpeg", "image/png", "video/mp4"]
+
+        # Create a 2-bottle batch and confirm all 3 media items attach to every created bottle in eLabFTW
+        r_create = c.post(
+            "/api/receive/create-batch",
+            json={
+                "substance_name": "Ammonium chloride",
+                "quantity_value": "500",
+                "quantity_unit": "g",
+                "lot_number": "LOT-MULTI-42",
+                "expiry": "2029-03-15",
+                "storage_id": 21,
+                "vendor_item_id": 15,
+                "apriltag_id": 301,
+                "bottle_count": 2,
+                "media_data_urls": [img1, img2, vid1],
+            },
+        )
+        assert r_create.status_code == 200, r_create.text
+        created = r_create.json()
+        assert created["photo_uploaded"] is True
+        assert created["attachments_uploaded"] == 3
+        assert created["attachments_total"] == 3
+        assert len(created["created_batches"]) == 2
+
+        for b in created["created_batches"]:
+            bid = b["item_id"]
+            assert len(fake.uploads[bid]) == 3
+            bodies = [raw.decode("latin1") for raw in fake.upload_requests[bid]]
+            assert 'filename="arrival_photo_1.jpg"' in bodies[0] and "image/jpeg" in bodies[0]
+            assert 'filename="arrival_photo_2.png"' in bodies[1] and "image/png" in bodies[1]
+            assert 'filename="arrival_video.mp4"' in bodies[2] and "video/mp4" in bodies[2]
+
+        # Video with codec parameters (e.g. MediaRecorder webm) maps cleanly to .webm
+        r_webm = c.post(
+            "/api/receive/create-batch",
+            json={
+                "substance_name": "Ammonium chloride",
+                "quantity_value": "500",
+                "quantity_unit": "g",
+                "storage_id": 21,
+                "vendor_item_id": 15,
+                "media_data_urls": [vid_webm],
+            },
+        )
+        assert r_webm.status_code == 200, r_webm.text
+        webm_bid = r_webm.json()["item_id"]
+        assert r_webm.json()["attachments_uploaded"] == 1
+        webm_body = fake.upload_requests[webm_bid][0].decode("latin1")
+        assert 'filename="arrival_video.webm"' in webm_body and "video/webm" in webm_body
+    finally:
+        shutil.rmtree(archive_dir, ignore_errors=True)
 
 
 def test_labels_cli_and_sheet_generation():
