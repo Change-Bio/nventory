@@ -524,9 +524,75 @@
     width: 100%;
   }
   .capture-actions .btn-label {
-    min-width: 210px;
-    flex: 1 1 210px;
-    max-width: 300px;
+    min-width: 155px;
+    flex: 1 1 155px;
+    max-width: 240px;
+  }
+  .capture-box.compact-mode {
+    padding: 14px 12px;
+  }
+  .media-tray {
+    display: grid;
+    gap: 10px;
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--rule);
+  }
+  .media-tray-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+  .media-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 10px;
+  }
+  .media-tile {
+    position: relative;
+    background: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    overflow: hidden;
+    display: grid;
+    grid-template-rows: 108px auto;
+  }
+  .media-thumb {
+    width: 100%;
+    height: 108px;
+    object-fit: cover;
+    display: block;
+    background: #000;
+  }
+  .media-tile-footer {
+    padding: 5px 7px;
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .media-remove-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-height: 26px;
+    min-width: 26px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    color: #fff;
+    font-size: 0.78rem;
+    line-height: 1;
   }
   .photo-preview {
     width: 100%;
@@ -1309,7 +1375,7 @@
     <div>
       <h2>Receive New Item</h2>
       <p style="margin:4px 0 0;color:var(--muted);font-size:0.875rem">
-        Snap a photo of the bottle or reagent label. Gemini extracts the details, suggests the COSHH shelf, and creates the batch in eLabFTW.
+        Take one or more photos or record a short video of the bottle, kit, or delivery slip. Gemini combines all views, suggests the COSHH shelf, and attaches every file to the batch in eLabFTW.
       </p>
     </div>
 
@@ -1317,17 +1383,28 @@
       <div class="capture-actions">
         <label class="btn-label primary">
           <input type="file" id="receiveCameraInput" accept="image/*" capture="environment" hidden>
-          📷 Take Photo of New Item
+          📷 Take Photo
         </label>
         <label class="btn-label">
-          <input type="file" id="receiveGalleryInput" accept="image/*" hidden>
-          🖼 Choose from Gallery
+          <input type="file" id="receiveVideoInput" accept="video/*" capture="environment" hidden>
+          🎥 Record Video
+        </label>
+        <label class="btn-label">
+          <input type="file" id="receiveGalleryInput" accept="image/*,video/*" multiple hidden>
+          🖼 Photos / Video
         </label>
       </div>
-      <button type="button" class="compact" id="btnReceiveManual">Skip photo &amp; fill manually</button>
+      <button type="button" class="compact" id="btnReceiveManual">Skip media &amp; fill manually</button>
     </div>
 
-    <img id="receivePreviewImg" class="photo-preview" alt="Captured label preview" hidden>
+    <div class="media-tray" id="receiveMediaTray" hidden>
+      <div class="media-tray-hdr">
+        <span id="receiveMediaSummary">0 files</span>
+        <button type="button" class="compact" id="btnClearReceiveMedia">✕ Clear all</button>
+      </div>
+      <div class="media-grid" id="receiveMediaGrid"></div>
+      <button type="button" class="primary" id="btnExtractMedia">✨ Read Label with Gemini</button>
+    </div>
 
     <div class="extract-status" id="extractStatus" hidden>
       <div class="spinner" id="extractSpinner"></div>
@@ -1341,7 +1418,7 @@
   <form class="receive-card" id="receiveStep2" hidden>
     <div class="panel-hdr">
       <h2>Review &amp; Confirm Batch</h2>
-      <button type="button" class="compact" id="btnRetakePhoto">↺ Retake Photo</button>
+      <button type="button" class="compact" id="btnRetakePhoto">↺ Start Over</button>
     </div>
 
     <div class="form-grid">
@@ -1788,7 +1865,11 @@
   let toastTimer = null;
 
   // Receive workflow state
-  let RECEIVE_IMAGE_DATA_URL = null;
+  let RECEIVE_MEDIA_ITEMS = [];
+  let RECEIVE_MEDIA_SEQ = 0;
+  const RECEIVE_MAX_MEDIA_ITEMS = 10;
+  const RECEIVE_MAX_VIDEO_BYTES = 15 * 1024 * 1024;
+  const RECEIVE_MAX_TOTAL_DATA_URL_BYTES = 24 * 1024 * 1024;
   let LAST_EXTRACT_DATA = null;
   let RECEIVE_HAZARD_SOURCE = "vendor"; // "bottle" | "vendor"
   let LAST_CREATED_BATCH = null;
@@ -3317,15 +3398,17 @@
   }
 
   function resetReceiveFlow() {
-    RECEIVE_IMAGE_DATA_URL = null;
+    RECEIVE_MEDIA_ITEMS = [];
     LAST_EXTRACT_DATA = null;
     LAST_CREATED_BATCH = null;
     RECEIVE_HAZARD_SOURCE = "vendor";
     document.getElementById("receiveCameraInput").value = "";
+    document.getElementById("receiveVideoInput").value = "";
     document.getElementById("receiveGalleryInput").value = "";
-    document.getElementById("receivePreviewImg").hidden = true;
-    document.getElementById("receivePreviewImg").src = "";
     document.getElementById("captureBox").hidden = false;
+    document.getElementById("captureBox").classList.remove("compact-mode");
+    document.getElementById("btnReceiveManual").hidden = false;
+    renderReceiveMediaTray();
     document.getElementById("extractStatus").hidden = true;
     document.getElementById("extractErrorBox").hidden = true;
     document.getElementById("receiveStep1").hidden = false;
@@ -3588,26 +3671,173 @@
     delete bodyEl.dataset.mountToken;
   }
 
-  async function handleReceivePhoto(file) {
-    if (!file) return;
-    const preview = document.getElementById("receivePreviewImg");
-    const statusBox = document.getElementById("extractStatus");
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error(`Could not read ${file.name || "selected file"}`));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function formatMediaBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, Math.round(bytes || 0))} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function summarizeReceiveMedia(items) {
+    const photos = items.filter((m) => m.kind === "image").length;
+    const videos = items.filter((m) => m.kind === "video").length;
+    const parts = [];
+    if (photos > 0) parts.push(`${photos} photo${photos === 1 ? "" : "s"}`);
+    if (videos > 0) parts.push(`${videos} video${videos === 1 ? "" : "s"}`);
+    return parts.join(", ") || "0 files";
+  }
+
+  function renderReceiveMediaTray() {
+    const tray = document.getElementById("receiveMediaTray");
+    const grid = document.getElementById("receiveMediaGrid");
+    const summaryEl = document.getElementById("receiveMediaSummary");
+    const extractBtn = document.getElementById("btnExtractMedia");
+    const captureBox = document.getElementById("captureBox");
+    const manualBtn = document.getElementById("btnReceiveManual");
+
+    const hasItems = RECEIVE_MEDIA_ITEMS.length > 0;
+    tray.hidden = !hasItems;
+    captureBox.classList.toggle("compact-mode", hasItems);
+    manualBtn.hidden = hasItems;
+    if (!hasItems) {
+      grid.innerHTML = "";
+      return;
+    }
+
+    const totalRaw = RECEIVE_MEDIA_ITEMS.reduce((acc, m) => acc + (m.sizeBytes || 0), 0);
+    const labelSummary = summarizeReceiveMedia(RECEIVE_MEDIA_ITEMS);
+    summaryEl.textContent = `${labelSummary} · ${formatMediaBytes(totalRaw)} — all will attach to eLabFTW`;
+    const step2Open = !document.getElementById("receiveStep2").hidden;
+    extractBtn.textContent = step2Open
+      ? `↺ Re-read Label with Gemini (${labelSummary})`
+      : `✨ Read Label with Gemini (${labelSummary})`;
+
+    let pIdx = 0;
+    let vIdx = 0;
+    grid.innerHTML = RECEIVE_MEDIA_ITEMS.map((m) => {
+      const tag = m.kind === "video" ? `Video ${++vIdx}` : `Photo ${++pIdx}`;
+      const mediaEl = m.kind === "video"
+        ? `<video class="media-thumb" src="${m.dataUrl}" muted playsinline preload="metadata" controls></video>`
+        : `<img class="media-thumb" src="${m.dataUrl}" alt="${escapeHtml(tag)}">`;
+      return `
+        <div class="media-tile">
+          ${mediaEl}
+          <button type="button" class="media-remove-btn" data-remove-media="${m.id}" title="Remove ${escapeHtml(tag)}">✕</button>
+          <div class="media-tile-footer">
+            <span>${escapeHtml(tag)}</span>
+            <span>${escapeHtml(formatMediaBytes(m.sizeBytes))}</span>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    grid.querySelectorAll("[data-remove-media]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = Number(btn.dataset.removeMedia);
+        RECEIVE_MEDIA_ITEMS = RECEIVE_MEDIA_ITEMS.filter((m) => m.id !== id);
+        renderReceiveMediaTray();
+      });
+    });
+  }
+
+  async function addReceiveMediaFiles(fileList) {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
     const errBox = document.getElementById("extractErrorBox");
     errBox.hidden = true;
+    const errors = [];
+
+    for (const file of files) {
+      if (RECEIVE_MEDIA_ITEMS.length >= RECEIVE_MAX_MEDIA_ITEMS) {
+        errors.push(`Maximum of ${RECEIVE_MAX_MEDIA_ITEMS} files reached.`);
+        break;
+      }
+      const type = String(file.type || "").toLowerCase();
+      const isVideo = type.startsWith("video/") || /\.(mp4|mov|webm|m4v|3gp|avi)$/i.test(file.name || "");
+      const isImage = type.startsWith("image/") || /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name || "");
+      if (!isVideo && !isImage) {
+        errors.push(`Unsupported file type: ${file.name || type || "unknown"}.`);
+        continue;
+      }
+
+      try {
+        let dataUrl = "";
+        let sizeBytes = file.size || 0;
+        let mimeType = type;
+        if (isVideo) {
+          if (file.size > RECEIVE_MAX_VIDEO_BYTES) {
+            errors.push(
+              `Video "${file.name || "clip"}" is ${formatMediaBytes(file.size)}; keep clips under 15 MB (~10–15 s) or take multiple photos.`
+            );
+            continue;
+          }
+          dataUrl = await fileToDataUrl(file);
+          if (!dataUrl.startsWith("data:video/")) {
+            const commaIdx = dataUrl.indexOf(",");
+            if (commaIdx !== -1) {
+              dataUrl = `data:${mimeType || "video/mp4"};base64,${dataUrl.slice(commaIdx + 1)}`;
+            }
+          }
+        } else {
+          dataUrl = await resizeImageToJpegDataUrl(file, 1280, 0.82);
+          mimeType = "image/jpeg";
+          const b64Part = dataUrl.split(",")[1] || "";
+          sizeBytes = Math.round((b64Part.length * 3) / 4);
+        }
+
+        const currentTotal = RECEIVE_MEDIA_ITEMS.reduce((acc, m) => acc + m.dataUrl.length, 0);
+        if (currentTotal + dataUrl.length > RECEIVE_MAX_TOTAL_DATA_URL_BYTES) {
+          errors.push("Combined media exceeds the 18 MB upload limit; remove a file or record a shorter clip.");
+          continue;
+        }
+
+        RECEIVE_MEDIA_ITEMS.push({
+          id: ++RECEIVE_MEDIA_SEQ,
+          kind: isVideo ? "video" : "image",
+          dataUrl,
+          mimeType: mimeType || (isVideo ? "video/mp4" : "image/jpeg"),
+          sizeBytes,
+          name: file.name || "",
+        });
+      } catch (e) {
+        errors.push(e.message || `Could not process ${file.name || "file"}.`);
+      }
+    }
+
+    renderReceiveMediaTray();
+    if (errors.length) {
+      errBox.textContent = errors.join(" ");
+      errBox.hidden = false;
+    }
+  }
+
+  async function runReceiveExtraction() {
+    if (!RECEIVE_MEDIA_ITEMS.length) return;
+    const statusBox = document.getElementById("extractStatus");
+    const errBox = document.getElementById("extractErrorBox");
+    const extractBtn = document.getElementById("btnExtractMedia");
+    errBox.hidden = true;
+    statusBox.hidden = false;
+    extractBtn.disabled = true;
+    document.getElementById("extractSpinner").hidden = false;
+    document.getElementById("extractStatusText").textContent =
+      `Reading ${summarizeReceiveMedia(RECEIVE_MEDIA_ITEMS)} with Gemini…`;
 
     try {
-      RECEIVE_IMAGE_DATA_URL = await resizeImageToJpegDataUrl(file, 1280, 0.82);
-      preview.src = RECEIVE_IMAGE_DATA_URL;
-      preview.hidden = false;
-      document.getElementById("captureBox").hidden = true;
-      statusBox.hidden = false;
-      document.getElementById("extractSpinner").hidden = false;
-      document.getElementById("extractStatusText").textContent = "Reading label with Gemini…";
-
       const resp = await fetch("/api/receive/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image_data_url: RECEIVE_IMAGE_DATA_URL }),
+        body: JSON.stringify({
+          media_data_urls: RECEIVE_MEDIA_ITEMS.map((m) => m.dataUrl),
+        }),
       });
       const rawText = await resp.text();
       let data = {};
@@ -3617,11 +3847,15 @@
       }
       statusBox.hidden = true;
       showReceiveStep2(data);
+      renderReceiveMediaTray();
     } catch (e) {
       statusBox.hidden = true;
-      errBox.textContent = `Could not extract label automatically (${e.message}). You can still fill the form manually below.`;
+      errBox.textContent = `Could not extract label automatically (${e.message}). You can still fill the form manually below — your media will still be attached.`;
       errBox.hidden = false;
       showReceiveStep2({});
+      renderReceiveMediaTray();
+    } finally {
+      extractBtn.disabled = false;
     }
   }
 
@@ -4617,12 +4851,23 @@
   });
 
   // Receive events
-  document.getElementById("receiveCameraInput").addEventListener("change", (ev) => {
-    handleReceivePhoto(ev.target.files && ev.target.files[0]);
+  document.getElementById("receiveCameraInput").addEventListener("change", async (ev) => {
+    await addReceiveMediaFiles(ev.target.files);
+    ev.target.value = "";
   });
-  document.getElementById("receiveGalleryInput").addEventListener("change", (ev) => {
-    handleReceivePhoto(ev.target.files && ev.target.files[0]);
+  document.getElementById("receiveVideoInput").addEventListener("change", async (ev) => {
+    await addReceiveMediaFiles(ev.target.files);
+    ev.target.value = "";
   });
+  document.getElementById("receiveGalleryInput").addEventListener("change", async (ev) => {
+    await addReceiveMediaFiles(ev.target.files);
+    ev.target.value = "";
+  });
+  document.getElementById("btnClearReceiveMedia").onclick = () => {
+    RECEIVE_MEDIA_ITEMS = [];
+    renderReceiveMediaTray();
+  };
+  document.getElementById("btnExtractMedia").onclick = () => runReceiveExtraction();
   document.getElementById("btnReceiveManual").onclick = () => {
     document.getElementById("captureBox").hidden = true;
     showReceiveStep2({});
@@ -4729,7 +4974,7 @@
           hazard_source: vendorVal ? RECEIVE_HAZARD_SOURCE : "bottle",
           update_vendor_item: Boolean(vendorVal && RECEIVE_HAZARD_SOURCE === "bottle" && document.getElementById("chkUpdateVendorItem").checked),
           notes: document.getElementById("recNotes").value.trim(),
-          image_data_url: RECEIVE_IMAGE_DATA_URL || null,
+          media_data_urls: RECEIVE_MEDIA_ITEMS.map((m) => m.dataUrl),
         }),
       });
       const rawText = await resp.text();
@@ -4751,9 +4996,15 @@
       const tagOut = res.apriltag_id ?? (tagRaw !== "" ? Number(tagRaw) : null);
       const storageSel = document.getElementById("recStorage");
       const storageLabel = res.storage_short || (storageSel.selectedIndex > 0 ? storageSel.options[storageSel.selectedIndex].text : "Unassigned");
-      const photoStatus = res.photo_uploaded
-        ? "✓ Attached to batch"
-        : (RECEIVE_IMAGE_DATA_URL ? "Not uploaded (offline/error)" : "No photo");
+      const attTotal = Number(res.attachments_total ?? RECEIVE_MEDIA_ITEMS.length) || 0;
+      const attUploaded = Number(res.attachments_uploaded ?? (res.photo_uploaded ? attTotal : 0)) || 0;
+      const mediaStatus = attTotal === 0
+        ? "No media"
+        : (attUploaded === attTotal
+          ? `✓ ${attUploaded} file${attUploaded === 1 ? "" : "s"} attached to batch`
+          : (attUploaded > 0
+            ? `⚠ ${attUploaded}/${attTotal} files attached`
+            : "Not uploaded (offline/error)"));
 
       const procRow = res.procurement_updated
         ? `<div class="done-row"><span style="color:var(--muted)">Procurement</span><span style="color:#86efac">✓ Req #${escapeHtml(res.procurement_updated.id)} (${escapeHtml(res.procurement_updated.qty_received)}/${escapeHtml(res.procurement_updated.qty_ordered)} ${res.procurement_updated.state === 40 ? "Received" : "Partially received"})</span></div>`
@@ -4770,7 +5021,7 @@
         <div class="done-row"><span style="color:var(--muted)">AprilTag</span><strong class="mono">${tagOut !== null && tagOut !== undefined ? `#${String(tagOut).padStart(3, "0")}` : "None"}</strong></div>
         ${multiRow}
         <div class="done-row"><span style="color:var(--muted)">Shelf</span><strong>${escapeHtml(storageLabel)}</strong></div>
-        <div class="done-row"><span style="color:var(--muted)">Photo</span><span>${escapeHtml(photoStatus)}</span></div>
+        <div class="done-row"><span style="color:var(--muted)">Attachments</span><span>${escapeHtml(mediaStatus)}</span></div>
         ${procRow}
         ${poRow}
       `;
