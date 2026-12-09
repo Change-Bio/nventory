@@ -454,6 +454,9 @@ class FakeElab:
                 body = json.loads(req.content)
                 self.comments.setdefault(iid, []).append(body["comment"])
                 return httpx.Response(201, json={"id": 1})
+            if req.method == "GET" and len(parts) == 3 and parts[2] == "items_links":
+                lids = self.links.get(iid, [])
+                return httpx.Response(200, json=[{"entityid": lid} for lid in lids])
             if req.method == "POST" and len(parts) == 4 and parts[2] == "items_links":
                 # Mirror real eLabFTW: empty body / missing Content-Type returns 400
                 if not req.content or not req.headers.get("content-type", "").startswith("application/json"):
@@ -1775,6 +1778,36 @@ def test_receive_multi_image_and_video_extract_archive_and_elab_attachments():
         assert 'filename="arrival_video.webm"' in webm_body and "video/webm" in webm_body
     finally:
         shutil.rmtree(archive_dir, ignore_errors=True)
+
+
+def test_extended_list_sync_fetches_items_links_for_batches_without_vendor_field():
+    fake = FakeElab()
+    # Add a batch linked to vendor item #15 ONLY via items_links (no vendor_item extra_field),
+    # matching real eLabFTW where GET /items?extended=1 omits items_links.
+    fake.items[2050] = {
+        "id": 2050,
+        "category": 4,
+        "title": "BCH-050 — Ammonium chloride (500 g)",
+        "status": 1,
+        "metadata_decoded": {
+            "extra_fields": {
+                "apriltag_id": {"type": "text", "value": "350"},
+                "container_state": {"type": "select", "value": "In cabinet / location"},
+                "storage_location": {"type": "text", "value": "Main Lab > General Shelving > Reagent Shelf A"},
+            }
+        },
+    }
+    fake.links[2050] = [15]
+
+    mod = load({"INVENTORY_DEV_EMAIL": "user@example.org", "INVENTORY_ELAB_API_KEY": "fake-elab"})
+    mod._transport = httpx.MockTransport(fake.handler)
+
+    snap = mod.anyio.run(mod.get_inventory_snapshot, True)
+    rec = snap["by_item_id"]["2050"]
+    assert rec["governing_id"] == 15, f"expected governing_id=15 from items_links, got {rec['governing_id']}"
+    kind, src_iid, bottles = mod._resolve_stock_bottles_for_source(snap, "item:15")
+    assert kind == "vendor_item" and src_iid == 15
+    assert any(b["item_id"] == 2050 for b in bottles), f"batch 2050 missing from resolved stock: {bottles}"
 
 
 def test_labels_cli_and_sheet_generation():
