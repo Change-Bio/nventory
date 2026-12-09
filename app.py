@@ -1230,6 +1230,35 @@ async def _fetch_live_inventory() -> dict[str, Any]:
                 for iid in sorted(fallback_ids):
                     tg.start_soon(_get_one, iid)
 
+        # GET /items?extended=1 returns metadata_decoded/metadata but omits items_links.
+        # Fetch /items/{id}/items_links for batches/chemicals that don't carry an explicit
+        # vendor_item or Parent resource extra_field so their governing vendor item or solution resolves.
+        batch_or_chem_cats = {cid for cid in (_cat("batch"), _cat("chemical")) if cid is not None}
+        need_links_ids: list[int] = []
+        for iid, item in full_items.items():
+            if int(item.get("category") or 0) not in batch_or_chem_cats:
+                continue
+            if "items_links" in item:
+                continue
+            ef = (item.get("metadata_decoded") or {}).get("extra_fields") or {}
+            vi_val = str(ef.get("vendor_item", {}).get("value") or "").strip()
+            ps_val = str(ef.get("Parent resource", {}).get("value") or "").strip()
+            if not vi_val.isdigit() and not ps_val.isdigit():
+                need_links_ids.append(iid)
+
+        if need_links_ids:
+            link_sem = anyio.Semaphore(20)
+
+            async def _get_links(iid: int) -> None:
+                async with link_sem:
+                    lr = await c.get(f"/items/{iid}/items_links")
+                    if lr.status_code == 200 and isinstance(lr.json(), list):
+                        full_items[iid]["items_links"] = lr.json()
+
+            async with anyio.create_task_group() as tg:
+                for iid in sorted(need_links_ids):
+                    tg.start_soon(_get_links, iid)
+
         loc_cat = _cat("storage_location")
         if loc_cat is not None:
             loc_items = [it for it in full_items.values() if int(it.get("category") or 0) == loc_cat]
@@ -1309,11 +1338,11 @@ def _build_inventory_from_raw_items(full_items: dict[int, dict[str, Any]], live_
                     if not target_item:
                         continue
                     tcat = int(target_item.get("category") or 0)
-                    if tcat == 11:
+                    if tcat == (cat_vendor_item or 11):
                         gov_item = target_item
                         gov_kind = "chemical"
                         break
-                    if tcat == 2:
+                    if tcat == (cat_solutions or 2):
                         gov_item = target_item
                         gov_kind = "solution_batch"
                         break
@@ -4070,10 +4099,11 @@ def _resolve_stock_bottles_for_source(snap: dict[str, Any], source_id: str) -> t
 
     matches: list[dict[str, Any]] = []
     seen_ids: set[int] = set()
+    batch_or_chem_cats = {cid for cid in (_cat("batch"), _cat("chemical")) if cid is not None} or {4, 9}
     for rec in snap.get("by_item_id", {}).values():
         if rec.get("retired"):
             continue
-        if int(rec.get("category") or 0) not in (4, 9):
+        if int(rec.get("category") or 0) not in batch_or_chem_cats:
             continue
         if int(rec.get("governing_id") or 0) == src_iid:
             iid = int(rec["item_id"])
