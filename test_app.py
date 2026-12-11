@@ -1826,6 +1826,74 @@ def test_labels_cli_and_sheet_generation():
     assert z["width_mm"] == 32.0 and z["height_mm"] == 12.0
 
 
+def test_media_prep_idempotency_and_scan_ui():
+    """Repeated /api/media/complete calls with the same idempotency_key must not create duplicate
+    batches or increment BCH-NNN, and the Media Prep scanner UI must read det.tag_id (not det.id)."""
+    fake = FakeElab()
+    fake.items[174] = {
+        "id": 174,
+        "category": 2,
+        "status": 1,
+        "title": "10X YNB",
+        "metadata_decoded": {
+            "extra_fields": {
+                "Storage condition": {"type": "select", "value": "4"},
+                "Sterilisation method": {"type": "select", "value": "Filter-sterilise"},
+                "physical_state": {"type": "select", "value": "Aqueous solution"},
+                "h_statements": {"type": "select", "value": ["Not classified"]},
+            }
+        },
+        "uploads": [],
+    }
+    mod = load({"INVENTORY_DEV_EMAIL": "user@example.org", "INVENTORY_ELAB_API_KEY": "fake-elab"})
+    mod._transport = httpx.MockTransport(fake.handler)
+    mod._MEDIA_COMPLETE_CACHE.clear()
+    mod._MEDIA_COMPLETE_INFLIGHT.clear()
+    c = client(mod)
+
+    payload = {
+        "idempotency_key": "test-media-submit-key-001",
+        "solution_id": 174,
+        "volume_ml": 250,
+        "storage_id": 27,
+        "expiry": "2027-01-03",
+    }
+    r1 = c.post("/api/media/complete", json=payload)
+    assert r1.status_code == 200, r1.text
+    d1 = r1.json()
+    assert d1.get("deduplicated") is None
+    items_after_first = len(fake.items)
+    exps_after_first = len(fake.experiments)
+
+    # Re-submitting with the same idempotency_key returns the same batch without incrementing
+    r2 = c.post("/api/media/complete", json=payload)
+    assert r2.status_code == 200, r2.text
+    d2 = r2.json()
+    assert d2.get("deduplicated") is True
+    assert d2["batch_id"] == d1["batch_id"]
+    assert d2["batch_code"] == d1["batch_code"]
+    assert d2["experiment_id"] == d1["experiment_id"]
+    assert len(fake.items) == items_after_first
+    assert len(fake.experiments) == exps_after_first
+
+    # A fresh idempotency_key creates the next batch
+    r3 = c.post("/api/media/complete", json={**payload, "idempotency_key": "test-media-submit-key-002"})
+    assert r3.status_code == 200, r3.text
+    d3 = r3.json()
+    assert d3["batch_id"] != d1["batch_id"]
+    assert d3["batch_code"] != d1["batch_code"]
+    assert len(fake.items) == items_after_first + 1
+
+    # Verify Media Prep scanner UI reads det.tag_id, scales cx/cy, matches SRC_W/SRC_H, and locks submit
+    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    assert 'id="mediaCanvas" width="760" height="570"' in html
+    assert "Number(det.id)" not in html
+    assert "Number(det.tag_id)" in html
+    assert "(det.cx || 0.5) * SRC_W" in html
+    assert "setMediaSubmitLocked(true)" in html
+    assert "idempotency_key: MEDIA_SUBMISSION_TOKEN" in html
+
+
 if __name__ == "__main__":
     failed = 0
     for name, fn in list(globals().items()):
