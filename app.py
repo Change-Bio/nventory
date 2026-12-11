@@ -4737,6 +4737,12 @@ async def api_media_vessel_retire_batch(request: Request):
     return JSONResponse({"ok": True, "vessel_id": vessel_id, "retired_batch_id": old_batch_id, "persisted": "elabftw"})
 
 
+_MEDIA_COMPLETE_CACHE: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
+_MEDIA_COMPLETE_INFLIGHT: set[tuple[str, str]] = set()
+_MEDIA_COMPLETE_CACHE_TTL_S = 3600.0
+_MEDIA_COMPLETE_CACHE_MAX = 256
+
+
 async def api_media_complete(request: Request):
     """Complete a media preparation: create a Batch (cat=4) + eLabFTW Experiment from Solution Prep template."""
     try:
@@ -4744,6 +4750,36 @@ async def api_media_complete(request: Request):
     except Exception:  # noqa: BLE001
         return JSONResponse({"detail": "Invalid JSON body."}, status_code=400)
 
+    actor = _email(request)
+    idempotency_key = str(body.get("idempotency_key") or "").strip()[:128]
+    idem_cache_key = (actor, idempotency_key) if idempotency_key else None
+    if idem_cache_key is not None:
+        now_ts = time.time()
+        cached = _MEDIA_COMPLETE_CACHE.get(idem_cache_key)
+        if cached is not None:
+            ts, prev_payload = cached
+            if now_ts - ts < _MEDIA_COMPLETE_CACHE_TTL_S:
+                return JSONResponse({**prev_payload, "deduplicated": True})
+            _MEDIA_COMPLETE_CACHE.pop(idem_cache_key, None)
+        if idem_cache_key in _MEDIA_COMPLETE_INFLIGHT:
+            return JSONResponse(
+                {"detail": "Batch creation is already in progress for this submission."},
+                status_code=409,
+            )
+        _MEDIA_COMPLETE_INFLIGHT.add(idem_cache_key)
+
+    try:
+        return await _api_media_complete_impl(body, actor, idem_cache_key)
+    finally:
+        if idem_cache_key is not None:
+            _MEDIA_COMPLETE_INFLIGHT.discard(idem_cache_key)
+
+
+async def _api_media_complete_impl(
+    body: dict[str, Any],
+    actor: str,
+    idem_cache_key: tuple[str, str] | None,
+) -> JSONResponse:
     try:
         solution_id = int(body.get("solution_id"))
         volume_ml = float(body.get("volume_ml"))
@@ -4774,7 +4810,6 @@ async def api_media_complete(request: Request):
     photo_data_url = str(body.get("photo_data_url") or "").strip()
     ingredients_in = body.get("ingredients") if isinstance(body.get("ingredients"), list) else []
     steps_in = body.get("steps_completed") if isinstance(body.get("steps_completed"), list) else []
-    actor = _email(request)
     who_name = display_name(actor)
     today_iso = time.strftime("%Y-%m-%d")
 
@@ -5066,26 +5101,30 @@ async def api_media_complete(request: Request):
         return JSONResponse({"detail": str(e)}, status_code=502)
 
     await get_inventory_snapshot(force_refresh=True)
-    return JSONResponse(
-        {
-            "ok": True,
-            "batch_id": new_batch_id,
-            "batch_code": batch_code,
-            "batch_title": batch_title,
-            "batch_elab_url": _elab_item_url(new_batch_id),
-            "experiment_id": new_exp_id,
-            "experiment_title": exp_title,
-            "experiment_elab_url": _elab_exp_url(new_exp_id),
-            "vessel_id": vessel_id,
-            "vessel_code": vessel_entry["code"] if vessel_entry else None,
-            "vessel_tag_id": vessel_entry["tag_id"] if vessel_entry else None,
-            "storage_short": short_loc,
-            "ghs_signal": profile["ghs_signal"],
-            "h_statements": profile["h_statements"],
-            "photo_uploaded": photo_uploaded,
-            "persisted": "elabftw",
-        }
-    )
+    result_payload = {
+        "ok": True,
+        "batch_id": new_batch_id,
+        "batch_code": batch_code,
+        "batch_title": batch_title,
+        "batch_elab_url": _elab_item_url(new_batch_id),
+        "experiment_id": new_exp_id,
+        "experiment_title": exp_title,
+        "experiment_elab_url": _elab_exp_url(new_exp_id),
+        "vessel_id": vessel_id,
+        "vessel_code": vessel_entry["code"] if vessel_entry else None,
+        "vessel_tag_id": vessel_entry["tag_id"] if vessel_entry else None,
+        "storage_short": short_loc,
+        "ghs_signal": profile["ghs_signal"],
+        "h_statements": profile["h_statements"],
+        "photo_uploaded": photo_uploaded,
+        "persisted": "elabftw",
+    }
+    if idem_cache_key is not None:
+        if len(_MEDIA_COMPLETE_CACHE) >= _MEDIA_COMPLETE_CACHE_MAX:
+            oldest_key = min(_MEDIA_COMPLETE_CACHE, key=lambda k: _MEDIA_COMPLETE_CACHE[k][0])
+            _MEDIA_COMPLETE_CACHE.pop(oldest_key, None)
+        _MEDIA_COMPLETE_CACHE[idem_cache_key] = (time.time(), result_payload)
+    return JSONResponse(result_payload)
 
 
 routes = [

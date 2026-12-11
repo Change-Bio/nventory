@@ -1631,7 +1631,7 @@
         <button type="button" class="compact" id="btnMediaCloseCam">✕ Close Camera</button>
       </div>
       <div class="media-cam-wrap">
-        <canvas id="mediaCanvas" width="640" height="480"></canvas>
+        <canvas id="mediaCanvas" width="760" height="570"></canvas>
       </div>
     </div>
 
@@ -3929,6 +3929,27 @@
   let MEDIA_TARGET_ING_IDX = null; // integer index or null (any ingredient)
   let MEDIA_LAST_SCAN_MS = 0;
   let MEDIA_PARENT_STACK = []; // [{ id, title, volume_ml }]
+  let MEDIA_BATCH_SUBMITTED = false;
+  let MEDIA_SUBMIT_IN_FLIGHT = false;
+  let MEDIA_SUBMISSION_TOKEN = "";
+
+  function newMediaSubmissionToken() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return `mp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+
+  function setMediaSubmitLocked(locked) {
+    MEDIA_BATCH_SUBMITTED = Boolean(locked);
+    const btn = document.getElementById("btnMediaComplete");
+    if (!btn) return;
+    btn.disabled = MEDIA_BATCH_SUBMITTED;
+    btn.hidden = MEDIA_BATCH_SUBMITTED;
+    if (!MEDIA_BATCH_SUBMITTED) {
+      btn.textContent = "✓ Create Batch + Experiment & Preview Label";
+    }
+  }
 
   function renderMediaParentBanner() {
     const banner = document.getElementById("mediaParentBanner");
@@ -4091,6 +4112,8 @@
     }
     const data = await resp.json();
     MEDIA_DETAIL = data;
+    MEDIA_SUBMISSION_TOKEN = newMediaSubmissionToken();
+    setMediaSubmitLocked(false);
     document.getElementById("mediaVolRow").hidden = false;
     document.getElementById("mediaWorkspace").hidden = false;
     document.getElementById("mediaDoneCard").hidden = true;
@@ -4488,7 +4511,8 @@
 
     if (MEDIA_CAM_MODE === "vessel") {
       for (const det of detections) {
-        const tid = Number(det.id);
+        const tid = Number(det.tag_id);
+        if (!Number.isFinite(tid)) continue;
         if (tid >= 100 && tid <= 299) {
           MEDIA_LAST_SCAN_MS = now;
           if (navigator.vibrate) navigator.vibrate([60, 30, 80]);
@@ -4514,7 +4538,8 @@
 
     if (MEDIA_CAM_MODE === "ingredient") {
       for (const det of detections) {
-        const tid = Number(det.id);
+        const tid = Number(det.tag_id);
+        if (!Number.isFinite(tid)) continue;
         const indices = MEDIA_TARGET_ING_IDX != null
           ? [MEDIA_TARGET_ING_IDX]
           : MEDIA_ING_STATE.map((_, i) => i);
@@ -4541,32 +4566,47 @@
 
   function drawMediaOverlay(detections) {
     mediaCtx.drawImage(srcCanvas, 0, 0, SRC_W, SRC_H);
-    const targetTags = new Set();
+    const targetLabelByTag = new Map();
     if (MEDIA_CAM_MODE === "ingredient") {
       const indices = MEDIA_TARGET_ING_IDX != null ? [MEDIA_TARGET_ING_IDX] : MEDIA_ING_STATE.map((_, i) => i);
       indices.forEach((idx) => {
-        (MEDIA_ING_STATE[idx]?.stock_bottles || []).forEach((b) => {
-          if (b.tag_id != null) targetTags.add(Number(b.tag_id));
+        const ing = MEDIA_ING_STATE[idx];
+        (ing?.stock_bottles || []).forEach((b) => {
+          if (b.tag_id != null) targetLabelByTag.set(Number(b.tag_id), `${ing.component} (${b.code})`);
         });
+      });
+    } else if (MEDIA_CAM_MODE === "vessel") {
+      ((MEDIA_CATALOG && MEDIA_CATALOG.vessels) || []).forEach((v) => {
+        if (v.tag_id != null) targetLabelByTag.set(Number(v.tag_id), v.code);
       });
     }
     for (const det of detections || []) {
-      const tid = Number(det.id);
+      const tid = Number(det.tag_id);
+      if (!Number.isFinite(tid)) continue;
       const isMatch =
         (MEDIA_CAM_MODE === "vessel" && tid >= 100 && tid <= 299) ||
-        (MEDIA_CAM_MODE === "ingredient" && targetTags.has(tid));
-      mediaCtx.strokeStyle = isMatch ? "#eab308" : "rgba(255,255,255,0.45)";
+        (MEDIA_CAM_MODE === "ingredient" && targetLabelByTag.has(tid));
+      const color = isMatch ? "#eab308" : "rgba(255,255,255,0.6)";
+      mediaCtx.strokeStyle = color;
       mediaCtx.lineWidth = isMatch ? 4 : 2;
-      if (det.corners && det.corners.length === 4) {
+      if (Array.isArray(det.corners) && det.corners.length === 4) {
         mediaCtx.beginPath();
         mediaCtx.moveTo(det.corners[0][0], det.corners[0][1]);
         for (let i = 1; i < 4; i++) mediaCtx.lineTo(det.corners[i][0], det.corners[i][1]);
         mediaCtx.closePath();
         mediaCtx.stroke();
       }
+      const tagStr = `#${String(tid).padStart(3, "0")}`;
+      const extra = targetLabelByTag.get(tid);
+      const label = extra ? `✓ ${tagStr} ${truncateText(extra, 22)}` : tagStr;
+      const x = Math.max(8, Math.min(SRC_W - 220, (det.cx || 0.5) * SRC_W - 50));
+      const y = Math.max(24, (det.cy || 0.5) * SRC_H - 16);
+      mediaCtx.font = "700 13px 'JetBrains Mono', monospace";
+      const tw = Math.min(260, mediaCtx.measureText(label).width + 12);
+      mediaCtx.fillStyle = "rgba(0,0,0,0.75)";
+      mediaCtx.fillRect(x - 4, y - 16, tw, 22);
       mediaCtx.fillStyle = isMatch ? "#eab308" : "#fff";
-      mediaCtx.font = "700 14px 'JetBrains Mono', monospace";
-      mediaCtx.fillText(`#${String(tid).padStart(3, "0")}`, (det.cx || 20) - 18, (det.cy || 20) - 10);
+      mediaCtx.fillText(label, x + 2, y);
     }
   }
 
@@ -4674,13 +4714,18 @@
   };
 
   document.getElementById("btnMediaComplete").onclick = async () => {
-    if (!MEDIA_DETAIL) return;
+    if (!MEDIA_DETAIL || MEDIA_SUBMIT_IN_FLIGHT || MEDIA_BATCH_SUBMITTED) return;
     hideMediaErr();
+    MEDIA_SUBMIT_IN_FLIGHT = true;
     const btn = document.getElementById("btnMediaComplete");
     btn.disabled = true;
     btn.textContent = "Creating batch & experiment in eLabFTW…";
     try {
+      if (!MEDIA_SUBMISSION_TOKEN) {
+        MEDIA_SUBMISSION_TOKEN = newMediaSubmissionToken();
+      }
       const payload = {
+        idempotency_key: MEDIA_SUBMISSION_TOKEN,
         solution_id: MEDIA_DETAIL.solution.id,
         volume_ml: parseFloat(document.getElementById("mediaVolumeInput").value),
         vessel_id: MEDIA_SELECTED_VESSEL_ID,
@@ -4712,6 +4757,7 @@
       const d = await resp.json();
       if (!resp.ok) throw new Error(d.detail || `HTTP ${resp.status}`);
 
+      setMediaSubmitLocked(true);
       const doneCard = document.getElementById("mediaDoneCard");
       doneCard.hidden = false;
       document.getElementById("mediaDoneTitle").textContent = `✓ Created ${d.batch_code} (${d.batch_title}) & Exp #${d.experiment_id}`;
@@ -4723,13 +4769,17 @@
         heading: `Print Changeable Media Label (${d.batch_code} — QR & CLP only)`,
         includeApriltag: false,
       });
+      doneCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
       loadBootstrap(true);
       loadMediaRecipes(true);
     } catch (e) {
       showMediaErr(e.message);
     } finally {
-      btn.disabled = false;
-      btn.textContent = "✓ Create Batch + Experiment & Preview Label";
+      MEDIA_SUBMIT_IN_FLIGHT = false;
+      if (!MEDIA_BATCH_SUBMITTED) {
+        btn.disabled = false;
+        btn.textContent = "✓ Create Batch + Experiment & Preview Label";
+      }
     }
   };
 
@@ -4741,6 +4791,8 @@
     MEDIA_SELECTED_VESSEL_ID = null;
     MEDIA_PHOTO_DATA_URL = "";
     MEDIA_PARENT_STACK = [];
+    MEDIA_SUBMISSION_TOKEN = "";
+    setMediaSubmitLocked(false);
     renderMediaParentBanner();
     document.getElementById("mediaRecipeSearch").value = "";
     document.getElementById("mediaRecipeSelect").value = "";
